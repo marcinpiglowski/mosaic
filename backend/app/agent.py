@@ -179,7 +179,7 @@ class ViewDesignTools:
                 and optionally a new title or layout.
         """
         try:
-            view = patch.apply_to(self._current_view(tool_context))
+            view = self._as_patch(patch).apply_to(self._current_view(tool_context))
         except ValidationError as exc:
             return {"status": "error", "errors": [str(exc)]}
         errors = self._validator.validate(view)
@@ -213,6 +213,19 @@ class ViewDesignTools:
             return {"status": "error", "error": exc.category}
         tool_context.state[SAVED_VIEW_STATE_KEY] = saved.model_dump()
         return {"status": "ok", **saved.model_dump()}
+
+    def _as_patch(self, patch: object) -> ViewPatch:
+        """Poprawka jako model, nawet gdy ADK przekazał surowy argument modelu.
+
+        Gdy argument nie pasuje do schematu (np. model wysłał poprawkę jako tekst JSON),
+        ADK zapisuje tylko ostrzeżenie i przekazuje wartość bez zmian. Odczytujemy ją sami;
+        błąd (`ValidationError`) wraca do agenta, który poprawia format.
+        """
+        if isinstance(patch, ViewPatch):
+            return patch
+        if isinstance(patch, str | bytes):
+            return ViewPatch.model_validate_json(patch)
+        return ViewPatch.model_validate(patch)
 
     def _current_view(self, tool_context: ToolContext) -> ViewDefinition:
         stored = tool_context.state.get(VIEW_STATE_KEY)

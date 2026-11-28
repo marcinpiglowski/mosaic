@@ -140,6 +140,28 @@ def test_valid_patch_updates_the_view_in_session_state() -> None:
     assert view.layout.items == ["customers"]
 
 
+def test_patch_sent_as_json_text_is_applied() -> None:
+    # Słabszy model (Haiku) potrafi wysłać poprawkę jako tekst – ADK przekazuje ją bez zmian.
+    tools, _ = make_tools()
+    fake = FakeToolContext()
+    text = json.dumps({"upsert_components": [CUSTOMERS_GRID]})
+
+    result = tools.apply_view_patch(cast(ViewPatch, text), context(fake))
+
+    assert result["status"] == "ok"
+    assert result["components"] == ["customers"]
+
+
+def test_unreadable_patch_text_returns_an_error_instead_of_crashing() -> None:
+    tools, _ = make_tools()
+    fake = FakeToolContext()
+
+    result = tools.apply_view_patch(cast(ViewPatch, "{not json"), context(fake))
+
+    assert result["status"] == "error"
+    assert VIEW_STATE_KEY not in fake.state
+
+
 def test_invalid_patch_returns_errors_and_keeps_the_view() -> None:
     tools, _ = make_tools()
     fake = FakeToolContext()
