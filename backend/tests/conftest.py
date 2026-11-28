@@ -1,0 +1,1 @@
+"""Wspólne fixtures testów backendu."""

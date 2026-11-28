@@ -1,0 +1,73 @@
+[project]
+name = "mosaic-backend"
+version = "0.1.0"
+description = "Mosaic POC backend: view catalog, data endpoints and the ADK agent that composes views."
+requires-python = ">=3.14"
+dependencies = [
+    "anthropic>=2.14.0",
+    "fastapi>=0.165.0",
+    "google-adk>=2.15.1",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+    "pyodbc>=5.5.0",
+    "pyyaml>=6.0.4",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+    "types-pyyaml>=6.0.12.20261122",
+]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+src = ["app", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "N",        # pep8-naming
+    "UP",       # pyupgrade
+    "B",        # flake8-bugbear
+    "C4",       # flake8-comprehensions
+    "SIM",      # flake8-simplify
+    "RET",      # flake8-return
+    "ARG",      # flake8-unused-arguments
+    "PTH",      # flake8-use-pathlib
+    "PT",       # flake8-pytest-style
+    "BLE",      # flake8-blind-except
+    "RUF",      # ruff-specific rules
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ARG"]
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = ["--import-mode=importlib", "--strict-markers", "-m", "not llm"]
+markers = [
+    "llm: calls the real Claude API through the ADK agent and needs ANTHROPIC_API_KEY",
+]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["app", "tests"]
+explicit_package_bases = true
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true

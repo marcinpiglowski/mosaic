@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+
+# Node (szczegóły frontendu w frontend/.gitignore)
+node_modules/
+
+# Local configuration with secrets
+.env
+
+# Database backup (50 MB binary; kept locally, restored with sql/01_restore_database.sql)
+db-backup/*.bak
+
+# Editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
