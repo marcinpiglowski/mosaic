@@ -1,0 +1,200 @@
+"""Katalog klocków: encje, źródła danych, akcje i typy komponentów wczytane z YAML."""
+
+import datetime as dt
+from decimal import Decimal, InvalidOperation
+from enum import StrEnum
+from pathlib import Path
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.errors import CatalogError, UnknownCatalogItemError
+
+
+class CatalogModel(BaseModel):
+    """Wspólna konfiguracja modeli katalogu: niemutowalne, bez nieznanych pól."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class ValueType(StrEnum):
+    INT = "int"
+    DECIMAL = "decimal"
+    STRING = "string"
+    DATE = "date"
+    BOOL = "bool"
+
+    def convert(self, value: object) -> object:
+        """Zamienia wartość z żądania (tekst z URL albo JSON) na typ parametru procedury."""
+        if value is None:
+            return None
+        try:
+            return self._convert(value)
+        except (ValueError, TypeError, InvalidOperation) as exc:
+            raise CatalogError(f"value {value!r} is not a valid {self.value}") from exc
+
+    def _convert(self, value: object) -> object:
+        text = str(value).strip()
+        match self:
+            case ValueType.INT:
+                if isinstance(value, bool) or (isinstance(value, float) and not value.is_integer()):
+                    raise ValueError(value)
+                return int(float(text)) if isinstance(value, float) else int(text)
+            case ValueType.DECIMAL:
+                return Decimal(text)
+            case ValueType.DATE:
+                return dt.date.fromisoformat(text[:10])
+            case ValueType.BOOL:
+                if text.lower() not in {"true", "false", "1", "0"}:
+                    raise ValueError(value)
+                return text.lower() in {"true", "1"}
+            case ValueType.STRING:
+                return text
+
+
+class ColumnRole(StrEnum):
+    KEY = "key"
+    DIMENSION = "dimension"
+    MEASURE = "measure"
+    ATTRIBUTE = "attribute"
+
+
+class Entity(CatalogModel):
+    name: str
+    description: str
+    key: str
+    belongs_to: str | None = None
+
+
+class Parameter(CatalogModel):
+    name: str
+    type: ValueType
+    required: bool = True
+    description: str
+    refers_to: str | None = Field(default=None, description="Entity.Field this value identifies")
+
+
+class Column(CatalogModel):
+    name: str
+    type: ValueType
+    label: str
+    role: ColumnRole
+    description: str | None = None
+    unit: str | None = None
+    summable: bool | None = None
+    granularity: str | None = None
+    refers_to: str | None = None
+
+
+class ProcedureSpec(CatalogModel):
+    """Wspólna część źródła danych i akcji: nazwa procedury, opis i parametry."""
+
+    name: str
+    description: str
+    entity: str | None = None
+    params: list[Parameter] = []
+
+    def convert_params(self, raw: dict[str, object]) -> dict[str, object]:
+        """Sprawdza parametry z żądania z deklaracją i zamienia je na właściwe typy."""
+        declared = {param.name: param for param in self.params}
+        unknown = sorted(set(raw) - set(declared))
+        if unknown:
+            raise CatalogError(
+                f"unknown parameter(s) {unknown} for {self.name}; declared: {sorted(declared)}"
+            )
+        converted: dict[str, object] = {}
+        for name, param in declared.items():
+            value = param.type.convert(raw.get(name))
+            if value is None and param.required:
+                raise CatalogError(f"missing required parameter {name} for {self.name}")
+            if value is not None:
+                converted[name] = value
+        return converted
+
+
+class DataSource(ProcedureSpec):
+    columns: list[Column]
+
+    def column(self, name: str) -> Column | None:
+        return next((column for column in self.columns if column.name == name), None)
+
+    @property
+    def column_names(self) -> list[str]:
+        return [column.name for column in self.columns]
+
+
+class Action(ProcedureSpec):
+    operation: str
+    confirm: bool = True
+    confirm_message: str
+
+
+class ComponentType(CatalogModel):
+    type: str
+    description: str
+    selection: str
+
+
+class Catalog(CatalogModel):
+    """Cały katalog; wyszukiwanie po nazwie i słowach kluczowych."""
+
+    entities: list[Entity]
+    datasources: list[DataSource]
+    actions: list[Action]
+    components: list[ComponentType]
+
+    @classmethod
+    def from_directory(cls, directory: Path) -> Catalog:
+        """Wczytuje datasources.yaml, actions.yaml i components.yaml z katalogu."""
+        sources = cls._read_yaml(directory / "datasources.yaml")
+        return cls.model_validate(
+            {
+                "entities": sources["entities"],
+                "datasources": sources["datasources"],
+                "actions": cls._read_yaml(directory / "actions.yaml")["actions"],
+                "components": cls._read_yaml(directory / "components.yaml")["components"],
+            }
+        )
+
+    def datasource(self, name: str) -> DataSource:
+        found = next((source for source in self.datasources if source.name == name), None)
+        if found is None:
+            raise UnknownCatalogItemError(
+                f"unknown data source {name!r}; available: {[s.name for s in self.datasources]}"
+            )
+        return found
+
+    def action(self, name: str) -> Action:
+        found = next((action for action in self.actions if action.name == name), None)
+        if found is None:
+            raise UnknownCatalogItemError(
+                f"unknown action {name!r}; available: {[a.name for a in self.actions]}"
+            )
+        return found
+
+    def has_datasource(self, name: str) -> bool:
+        return any(source.name == name for source in self.datasources)
+
+    def search(self, query: str) -> list[ProcedureSpec]:
+        """Źródła i akcje, w których opisie, nazwie lub kolumnach występuje któreś słowo.
+
+        Pusty wynik dla niepustego zapytania zwraca całość – katalog jest mały, a agent
+        i tak wybiera na podstawie opisów.
+        """
+        words = [word.lower() for word in query.split() if len(word) > 2]
+        specs: list[ProcedureSpec] = [*self.datasources, *self.actions]
+        matching = [spec for spec in specs if any(w in self._search_text(spec) for w in words)]
+        return matching or specs
+
+    def _search_text(self, spec: ProcedureSpec) -> str:
+        parts = [spec.name, spec.description, spec.entity or ""]
+        parts += [f"{param.name} {param.description}" for param in spec.params]
+        if isinstance(spec, DataSource):
+            parts += [f"{c.name} {c.label} {c.description or ''}" for c in spec.columns]
+        return " ".join(parts).lower()
+
+    @staticmethod
+    def _read_yaml(path: Path) -> dict[str, list[object]]:
+        with path.open(encoding="utf-8") as file:
+            content: dict[str, list[object]] = yaml.safe_load(file)
+        return content

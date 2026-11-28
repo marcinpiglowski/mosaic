@@ -1,12 +1,12 @@
 /*
   Odtworzenie (reset) bazy AdventureWorksPOC z backupu AdventureWorks2025.bak.
   Nadpisuje bazę (REPLACE) – wszystkie zmiany w danych i w schemacie app znikają.
-  Po odtworzeniu trzeba ponownie uruchomić kolejne skrypty (02_procedury.sql, 03_tabele_app.sql).
+  Po odtworzeniu trzeba ponownie uruchomić kolejne skrypty (02_procedures.sql, 03_app_tables.sql).
 
   Uruchomienie (PowerShell, z katalogu repozytorium):
 
     $bak = "$PWD\db-backup\AdventureWorks2025.bak"
-    sqlcmd -S localhost -E -C -b -i sql\01_restore_database.sql -v BackupFile=`"$bak`"
+    sqlcmd -S localhost -E -C -b -f 65001 -i sql\01_restore_database.sql -v BackupFile=`"$bak`"
 
   (cudzysłowy z odwrotnym apostrofem są potrzebne: bez nich PowerShell 5.1
   przekazuje ścieżkę tak, że sqlcmd ucina ją na dwukropku po literze dysku)

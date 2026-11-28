@@ -1,0 +1,26 @@
+# Typy komponentów (klocków) widoku. Właściwości i ich schemat pochodzą z modeli
+# Pydantic (backend/app/models.py); tu jest opis biznesowy: kiedy użyć komponentu
+# i co jest jego zaznaczeniem (selection), z którego mogą korzystać inne komponenty.
+
+components:
+  - type: grid
+    description: >-
+      Tabela wierszy ze źródła danych. Użytkownik zawsze może sortować i filtrować
+      każdą kolumnę oraz zaznaczyć jeden wiersz. Może mieć akcje w menu kontekstowym
+      wiersza (np. usuwanie). Domyślnie pokazuje wszystkie kolumny źródła.
+    selection: zaznaczony wiersz (wszystkie kolumny źródła)
+
+  - type: chart
+    description: >-
+      Wykres na danych zagregowanych przez źródło. Rodzaje: bar (porównanie kategorii),
+      line (zmiana w czasie), bar-line (słupki i linia, opcjonalnie druga oś Y – np.
+      przychód i marża %), pie (udział części w całości: dokładnie jedna miara,
+      maks. 8 wycinków + „Inne”). Kategoria (oś X / wycinki) to kolumna wymiaru,
+      serie to kolumny miar.
+    selection: wiersz klikniętego słupka, punktu lub wycinka (drill-down)
+
+  - type: select
+    description: >-
+      Lista wyboru jednej wartości ze źródła danych (np. rok). Domyślnie wybiera
+      pierwszą pozycję. Jej wybór steruje parametrami innych komponentów.
+    selection: wybrana pozycja (wiersz źródła)

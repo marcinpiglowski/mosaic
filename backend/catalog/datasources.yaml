@@ -1,0 +1,153 @@
+# Źródła danych (procedury odczytu) i encje biznesowe.
+# To jedyny opis procedur, jaki widzi agent – nie widzi danych, więc opisy muszą
+# wyjaśniać znaczenie kolumn. `refers_to: Encja.Pole` łączy kolumny i parametry
+# różnych procedur: z tego agent składa powiązania master-detail.
+#
+# Typy: int, decimal, string, date, bool.
+# Role kolumn: key (identyfikator), dimension (oś/kategoria), measure (wartość liczbowa),
+# attribute (opis). Dla miar: unit (USD, %, szt.) i summable (czy wolno sumować).
+
+entities:
+  - name: Customer
+    description: Klient – sklep rowerowy (firma) albo osoba kupująca w internecie.
+    key: CustomerID
+  - name: Order
+    description: Zamówienie sprzedaży złożone przez klienta.
+    key: SalesOrderID
+    belongs_to: Customer.CustomerID
+  - name: OrderLine
+    description: Pozycja zamówienia – jeden produkt w określonej ilości.
+    key: SalesOrderDetailID
+    belongs_to: Order.SalesOrderID
+  - name: Product
+    description: Produkt z oferty (rowery, części, odzież, akcesoria).
+    key: ProductID
+    belongs_to: ProductCategory.CategoryID
+  - name: ProductCategory
+    description: Kategoria produktów (Bikes, Components, Clothing, Accessories).
+    key: CategoryID
+  - name: Year
+    description: Rok kalendarzowy, w którym złożono zamówienia.
+    key: Year
+
+datasources:
+  - name: app.GetCustomers
+    description: >-
+      Lista wszystkich klientów (ok. 20 tys.) z nazwą, typem i terytorium sprzedaży.
+      Dobra jako lista nadrzędna (master) dla zamówień klienta.
+    entity: Customer
+    params: []
+    columns:
+      - {name: CustomerID, type: int, label: ID klienta, role: key, refers_to: Customer.CustomerID}
+      - {name: AccountNumber, type: string, label: Numer konta, role: attribute}
+      - {name: CustomerName, type: string, label: Klient, role: dimension,
+         description: "Nazwa sklepu albo imię i nazwisko osoby"}
+      - {name: CustomerType, type: string, label: Typ, role: dimension,
+         description: "Słownik: Sklep, Osoba"}
+      - {name: Territory, type: string, label: Terytorium, role: dimension,
+         description: "Region sprzedaży, np. Northwest, Canada, France"}
+      - {name: CountryCode, type: string, label: Kraj, role: dimension,
+         description: "Kod kraju ISO, np. US, CA, FR"}
+
+  - name: app.GetOrdersByCustomer
+    description: >-
+      Zamówienia jednego klienta, od najnowszego. Wymaga wskazania klienta, więc zwykle
+      jest szczegółem (detail) listy klientów.
+    entity: Order
+    params:
+      - {name: CustomerID, type: int, required: true, refers_to: Customer.CustomerID,
+         description: "Klient, którego zamówienia pokazać"}
+    columns:
+      - {name: SalesOrderID, type: int, label: ID zamówienia, role: key, refers_to: Order.SalesOrderID}
+      - {name: SalesOrderNumber, type: string, label: Numer, role: attribute}
+      - {name: OrderDate, type: date, label: Data zamówienia, role: dimension, granularity: day}
+      - {name: ShipDate, type: date, label: Data wysyłki, role: dimension, granularity: day}
+      - {name: Status, type: string, label: Status, role: dimension,
+         description: "Słownik: W realizacji, Zatwierdzone, Oczekuje na towar, Odrzucone, Wysłane, Anulowane"}
+      - {name: Channel, type: string, label: Kanał, role: dimension,
+         description: "Słownik: Internet, Handlowiec"}
+      - {name: SubTotal, type: decimal, label: Wartość netto, role: measure, unit: USD, summable: true}
+      - {name: TaxAmt, type: decimal, label: Podatek, role: measure, unit: USD, summable: true}
+      - {name: Freight, type: decimal, label: Transport, role: measure, unit: USD, summable: true}
+      - {name: TotalDue, type: decimal, label: Do zapłaty, role: measure, unit: USD, summable: true}
+
+  - name: app.GetOrderLines
+    description: >-
+      Pozycje jednego zamówienia z nazwą produktu, ilością i ceną. Szczegół (detail)
+      listy zamówień.
+    entity: OrderLine
+    params:
+      - {name: SalesOrderID, type: int, required: true, refers_to: Order.SalesOrderID,
+         description: "Zamówienie, którego pozycje pokazać"}
+    columns:
+      - {name: SalesOrderDetailID, type: int, label: ID pozycji, role: key}
+      - {name: ProductID, type: int, label: ID produktu, role: attribute, refers_to: Product.ProductID}
+      - {name: ProductName, type: string, label: Produkt, role: dimension}
+      - {name: ProductNumber, type: string, label: Numer produktu, role: attribute}
+      - {name: OrderQty, type: int, label: Ilość, role: measure, unit: szt., summable: true}
+      - {name: UnitPrice, type: decimal, label: Cena jedn., role: measure, unit: USD, summable: false}
+      - {name: UnitPriceDiscount, type: decimal, label: Rabat, role: measure, unit: "%", summable: false,
+         description: "Rabat jako ułamek (0.10 = 10%)"}
+      - {name: LineTotal, type: decimal, label: Wartość, role: measure, unit: USD, summable: true}
+
+  - name: app.GetProducts
+    description: >-
+      Produkty z kategorią, podkategorią, kolorem i ceną. Bez parametru – wszystkie
+      produkty; z CategoryID – tylko produkty jednej kategorii (drill-down z wykresu kategorii).
+    entity: Product
+    params:
+      - {name: CategoryID, type: int, required: false, refers_to: ProductCategory.CategoryID,
+         description: "Kategoria produktów; brak = wszystkie produkty"}
+    columns:
+      - {name: ProductID, type: int, label: ID produktu, role: key, refers_to: Product.ProductID}
+      - {name: ProductName, type: string, label: Produkt, role: dimension}
+      - {name: ProductNumber, type: string, label: Numer produktu, role: attribute}
+      - {name: CategoryID, type: int, label: ID kategorii, role: attribute, refers_to: ProductCategory.CategoryID}
+      - {name: CategoryName, type: string, label: Kategoria, role: dimension}
+      - {name: SubcategoryName, type: string, label: Podkategoria, role: dimension}
+      - {name: Color, type: string, label: Kolor, role: dimension}
+      - {name: ListPrice, type: decimal, label: Cena katalogowa, role: measure, unit: USD, summable: false}
+      - {name: StandardCost, type: decimal, label: Koszt standardowy, role: measure, unit: USD, summable: false}
+
+  - name: app.GetSalesByMonth
+    description: >-
+      Sprzedaż w wybranym roku zagregowana per miesiąc (zawsze 12 wierszy): przychód,
+      marża kwotowo i procentowo, liczba zamówień. Do wykresów w czasie, np. słupki
+      przychodu z linią marży %.
+    params:
+      - {name: Year, type: int, required: true, refers_to: Year.Year,
+         description: "Rok sprzedaży"}
+    columns:
+      - {name: MonthNumber, type: int, label: Miesiąc (nr), role: key}
+      - {name: MonthName, type: string, label: Miesiąc, role: dimension, granularity: month,
+         description: "Skrót nazwy miesiąca po polsku (Sty … Gru)"}
+      - {name: Revenue, type: decimal, label: Przychód, role: measure, unit: USD, summable: true}
+      - {name: Margin, type: decimal, label: Marża, role: measure, unit: USD, summable: true}
+      - {name: MarginPct, type: decimal, label: Marża %, role: measure, unit: "%", summable: false,
+         description: "Marża jako procent przychodu (12.5 = 12,5%)"}
+      - {name: OrderCount, type: int, label: Liczba zamówień, role: measure, unit: szt., summable: true}
+
+  - name: app.GetSalesByCategory
+    description: >-
+      Sprzedaż w wybranym roku zagregowana per kategoria produktów: przychód, ilość,
+      marża. Do porównań i udziałów (słupki, wykres kołowy); kliknięta kategoria może
+      filtrować produkty.
+    entity: ProductCategory
+    params:
+      - {name: Year, type: int, required: true, refers_to: Year.Year,
+         description: "Rok sprzedaży"}
+    columns:
+      - {name: CategoryID, type: int, label: ID kategorii, role: key, refers_to: ProductCategory.CategoryID}
+      - {name: CategoryName, type: string, label: Kategoria, role: dimension}
+      - {name: Revenue, type: decimal, label: Przychód, role: measure, unit: USD, summable: true}
+      - {name: Quantity, type: int, label: Ilość, role: measure, unit: szt., summable: true}
+      - {name: Margin, type: decimal, label: Marża, role: measure, unit: USD, summable: true}
+
+  - name: app.GetOrderYears
+    description: >-
+      Lata, w których są zamówienia, od najnowszego. Do listy wyboru roku (select),
+      której wybór steruje parametrem Year innych źródeł.
+    entity: Year
+    params: []
+    columns:
+      - {name: Year, type: int, label: Rok, role: key, refers_to: Year.Year}

@@ -9,6 +9,10 @@ class CatalogError(MosaicError):
     """Nieznane źródło lub akcja, zły parametr – wejście niezgodne z katalogiem."""
 
 
+class UnknownCatalogItemError(CatalogError):
+    """Źródło danych lub akcja, której nie ma w katalogu."""
+
+
 class DatabaseError(MosaicError):
     """Błąd bazy sprowadzony do kategorii, bez treści komunikatu SQL (może zawierać dane)."""
 

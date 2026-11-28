@@ -1,0 +1,15 @@
+# Akcje – procedury modyfikujące dane. Uruchamia je użytkownik z menu kontekstowego
+# wiersza w gridzie; agent tylko dodaje akcję do definicji widoku.
+
+actions:
+  - name: app.DeleteOrder
+    description: >-
+      Trwale usuwa zamówienie razem z jego pozycjami. Dodawana do grida z zamówieniami
+      (źródło z kolumną SalesOrderID) jako pozycja menu kontekstowego wiersza.
+    entity: Order
+    operation: delete
+    confirm: true
+    confirm_message: Czy na pewno usunąć zamówienie? Tej operacji nie można cofnąć.
+    params:
+      - {name: SalesOrderID, type: int, required: true, refers_to: Order.SalesOrderID,
+         description: "Zamówienie do usunięcia"}
