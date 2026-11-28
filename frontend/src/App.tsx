@@ -23,6 +23,14 @@ export default function App() {
   const [openError, setOpenError] = useState<string | null>(null)
   // Widok zmieniony w czacie po ostatnim zapisie/otwarciu – znaczek „zapisany jako” byłby mylący.
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  // Czat schowany = więcej miejsca na tablicę. Panel tylko się zwija – rozmowa zostaje.
+  const [chatHidden, setChatHidden] = useState(readChatHidden)
+
+  const toggleChat = () => {
+    const hidden = !chatHidden
+    setChatHidden(hidden)
+    saveChatHidden(hidden)
+  }
 
   const refreshSavedViews = useCallback(() => {
     fetchSavedViews()
@@ -70,7 +78,11 @@ export default function App() {
 
   return (
     <CatalogContext.Provider value={catalog ?? { datasources: [], actions: [] }}>
-      <AppShell header={{ height: 56 }} aside={{ width: 400, breakpoint: 'sm' }} padding="md">
+      <AppShell
+        header={{ height: 56 }}
+        aside={{ width: 400, breakpoint: 'sm', collapsed: { desktop: chatHidden, mobile: chatHidden } }}
+        padding="md"
+      >
         <AppShell.Header data-testid="app-menu">
           <Group h="100%" px="md" justify="space-between">
             <Group>
@@ -114,6 +126,9 @@ export default function App() {
             </Group>
             <Group>
               <SaveViewButton view={view} currentName={currentSaved?.name ?? null} onSaved={handleSaved} />
+              <Button variant="default" data-testid="toggle-chat" onClick={toggleChat}>
+                {chatHidden ? 'Pokaż czat' : 'Ukryj czat'}
+              </Button>
               <HealthBadge health={health} />
             </Group>
           </Group>
@@ -155,6 +170,26 @@ export default function App() {
       </AppShell>
     </CatalogContext.Provider>
   )
+}
+
+// Zapamiętanie, czy czat był schowany (pamięć przeglądarki). Pamięć może być niedostępna
+// (np. tryb prywatny) – wtedy po prostu startujemy z widocznym czatem.
+const CHAT_HIDDEN_KEY = 'mosaic.chatHidden'
+
+function readChatHidden(): boolean {
+  try {
+    return localStorage.getItem(CHAT_HIDDEN_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+function saveChatHidden(hidden: boolean) {
+  try {
+    localStorage.setItem(CHAT_HIDDEN_KEY, String(hidden))
+  } catch {
+    // brak pamięci przeglądarki – wybór obowiązuje tylko do odświeżenia strony
+  }
 }
 
 function EmptyBoard() {
