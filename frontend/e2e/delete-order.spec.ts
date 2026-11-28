@@ -3,7 +3,7 @@
 import { expect, test } from '@playwright/test'
 import { block, cell, columnFilter, expectReady, openExample } from './helpers'
 
-test('usunięcie zamówienia z potwierdzeniem usuwa wiersz z grida', async ({ page }) => {
+test('deleting an order after confirmation removes its row', async ({ page }) => {
   await openExample(page, 'master-detail')
   await expectReady(page, 'grid-customers')
 
@@ -29,7 +29,7 @@ test('usunięcie zamówienia z potwierdzeniem usuwa wiersz z grida', async ({ pa
   await expect(block(page, 'grid-orders').getByRole('gridcell', { name: orderNumber, exact: true })).toHaveCount(0)
 })
 
-test('anulowanie potwierdzenia nie usuwa zamówienia', async ({ page }) => {
+test('cancelling the confirmation keeps the order', async ({ page }) => {
   await openExample(page, 'master-detail')
   await expectReady(page, 'grid-customers')
   await columnFilter(page, 'grid-customers', 'Klient').fill('Aaron Adams')

@@ -2,7 +2,7 @@
 import { expect, test } from '@playwright/test'
 import { expectReady, openExample } from './helpers'
 
-test('zapisany widok otwiera się z menu po odświeżeniu strony', async ({ page, request }) => {
+test('saved view opens from the menu after a page reload', async ({ page, request }) => {
   const name = `E2E ${Date.now()}`
   await openExample(page, 'sales-dashboard')
   await expectReady(page, 'chart-monthly')

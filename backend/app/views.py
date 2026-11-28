@@ -26,14 +26,18 @@ class SavedViewRepository:
     def __init__(self, database: Database) -> None:
         self._database = database
 
-    def save(self, name: str, definition: ViewDefinition) -> int:
-        """Zapisuje widok pod nazwą i zwraca jego id."""
+    def save(self, name: str, definition: ViewDefinition) -> SavedViewSummary:
+        """Zapisuje widok pod nazwą; zwraca id i nazwę zapisaną w bazie.
+
+        Baza porównuje nazwy bez rozróżniania wielkości liter, więc „sprzedaż” nadpisuje
+        „Sprzedaż” i zostaje przy nazwie z bazy – zwracamy ją, żeby menu i znaczek się zgadzały.
+        """
         statement = """
             SET NOCOUNT ON;
             UPDATE app.SavedView SET Definition = ?, UpdatedAt = SYSDATETIME() WHERE Name = ?;
             IF @@ROWCOUNT = 0
                 INSERT INTO app.SavedView (Name, Definition) VALUES (?, ?);
-            SELECT Id FROM app.SavedView WHERE Name = ?;
+            SELECT Id, Name FROM app.SavedView WHERE Name = ?;
         """
         payload = definition.model_dump_json()
         with self._database.connection() as connection:
@@ -42,7 +46,7 @@ class SavedViewRepository:
                 .execute(statement, payload, name, name, payload, name)
                 .fetchone()
             )
-        return int(row[0])
+        return SavedViewSummary(id=row[0], name=row[1])
 
     def list(self) -> list[SavedViewSummary]:
         with self._database.connection() as connection:

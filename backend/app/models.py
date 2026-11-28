@@ -146,9 +146,6 @@ class ViewDefinition(ViewModel):
     layout: Layout = Field(default_factory=Layout)
     components: list[Component] = Field(default_factory=list)
 
-    def component(self, component_id: str) -> GridComponent | ChartComponent | SelectComponent:
-        return next(c for c in self.components if c.id == component_id)
-
     def with_complete_layout(self) -> ViewDefinition:
         """Usuwa z układu nieistniejące komponenty i dopisuje brakujące na końcu kolumny.
 

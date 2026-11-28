@@ -4,10 +4,11 @@ Uruchomienie (w katalogu backend\\): uv run uvicorn app.api:create_app --factory
 """
 
 from collections.abc import AsyncIterator
+from typing import Annotated
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, StringConstraints
 
 from app.bootstrap import Services
 from app.catalog import Catalog
@@ -30,7 +31,8 @@ class ActionRequest(BaseModel):
 
 
 class SaveViewRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
+    # Spacje na brzegach usuwane przed sprawdzeniem długości – sama spacja to pusta nazwa.
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
     definition: ViewDefinition
 
 
@@ -84,8 +86,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         errors = services.validator.validate(body.definition)
         if errors:
             raise InvalidViewError(errors)
-        name = body.name.strip()
-        return SavedViewSummary(id=services.saved_views.save(name, body.definition), name=name)
+        return services.saved_views.save(body.name, body.definition)
 
     @app.delete("/views/{view_id}", status_code=204)
     def delete_view(view_id: int) -> None:

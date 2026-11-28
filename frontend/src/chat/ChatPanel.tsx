@@ -31,6 +31,10 @@ export default function ChatPanel({ view, onView, onSaved }: ChatPanelProps) {
   const [input, setInput] = useState('')
   const [status, setStatus] = useState<string | null>(null)
   const viewport = useRef<HTMLDivElement>(null)
+  // Przerywa trwającą odpowiedź agenta, gdy panel znika (np. otwarto inny widok) –
+  // inaczej spóźniona odpowiedź nadpisałaby nowo otwarty widok.
+  const abort = useRef<AbortController | null>(null)
+  useEffect(() => () => abort.current?.abort(), [])
 
   // Po każdej nowej wiadomości przewijamy listę na dół.
   useEffect(() => {
@@ -75,9 +79,12 @@ export default function ChatPanel({ view, onView, onSaved }: ChatPanelProps) {
     setInput('')
     setMessages((previous) => [...previous, { role: 'user', text: message }])
     setStatus('myśli')
+    const controller = new AbortController()
+    abort.current = controller
     try {
-      await streamChat({ session_id: sessionId, message, view }, handleEvent)
+      await streamChat({ session_id: sessionId, message, view }, handleEvent, controller.signal)
     } catch (error) {
+      if (controller.signal.aborted) return
       setMessages((previous) => [...previous, { role: 'error', text: (error as Error).message }])
     } finally {
       setStatus(null)

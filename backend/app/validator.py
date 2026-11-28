@@ -243,10 +243,14 @@ class ViewValidator:
         return {value.from_ for value in values if isinstance(value, SelectionBinding)}
 
     def _layout_errors(self, view: ViewDefinition) -> list[str]:
-        ids = {component.id for component in view.components}
+        ids = [component.id for component in view.components]
         counts = Counter(view.layout.component_ids())
         errors = [f"layout refers to unknown component {cid!r}" for cid in counts if cid not in ids]
         errors += [
             f"layout lists component {cid!r} {n} times" for cid, n in counts.items() if n > 1
+        ]
+        # Renderer rysuje tylko to, co jest w układzie – komponent spoza układu byłby niewidoczny.
+        errors += [
+            f"component {cid!r} is not placed in the layout" for cid in ids if cid not in counts
         ]
         return errors

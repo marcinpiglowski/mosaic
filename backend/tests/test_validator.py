@@ -192,3 +192,12 @@ def test_patch_removes_component_from_layout() -> None:
 
     assert [component.id for component in patched.components] == ["customers", "orders"]
     assert patched.layout.items == ["customers", "orders"]
+
+
+def test_component_missing_from_layout_is_reported() -> None:
+    data = load_example("master-detail.json")
+    data["layout"] = {"direction": "column", "items": ["customers", "orders"]}
+
+    errors = VALIDATOR.validate(ViewDefinition.model_validate(data))
+
+    assert errors == ["component 'lines' is not placed in the layout"]

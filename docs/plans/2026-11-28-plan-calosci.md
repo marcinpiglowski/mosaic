@@ -1,7 +1,7 @@
 ---
 title: Plan całości POC Mosaic (etapy 0–7)
 date: 2026-11-28
-status: w realizacji
+status: zrealizowany – czeka na przegląd właściciela
 ---
 
 # Plan całości POC Mosaic
@@ -116,6 +116,32 @@ Zgodnie z sekcją 7 `project.md`. Ustalenia:
 
 Testy usuwania kasują prawdziwe zamówienia z `AdventureWorksPOC` – po testach można zresetować bazę (`sql/01_restore_database.sql`, potem `02_procedures.sql` i `03_app_tables.sql`).
 
-## 4. Poza planem
+## 4. Odstępstwa od planu w trakcie realizacji
+
+- **Wykresy bez `echarts-for-react`.** Biblioteka nie przekazywała kliknięć (ECharts 6, React 19), więc powstała własna obudowa `components/EChart.tsx`. Szczegóły: `docs/solutions/frontend/wykresy-i-gridy-w-testach.md`.
+- **`GetCustomers` ma kolumnę `OrderCount`.** Wielu klientów AdventureWorks nie ma zamówień; liczba zamówień pozwala posortować listę i od razu trafić na klientów z danymi.
+- **Rabat jako procent.** `GetOrderLines` zwraca `DiscountPct` (10 = 10%) zamiast ułamka, żeby frontend formatował wszystkie procenty jednakowo.
+- **`bootstrap.py` i `chat.py`.** Składanie obiektów (wspólne dla API i `adk web`) oraz obsługa sesji czatu dostały własne pliki.
+- **Narzędzie `save_view`** dostaje repozytorium widoków (zapis definicji, bez odczytu danych). Test `test_tools_have_no_access_to_the_database` pilnuje, że narzędzia nie mają `Database` ani `ProcedureRunner`.
+
+## 5. Stan po realizacji
+
+| Etap | Commit | Sprawdzenie |
+|---|---|---|
+| 0 | `Stage 0: …` | `/health` → `AdventureWorksPOC`, Playwright „układ się otwiera” |
+| 1 | `Stage 1: …` | test dymny każdej procedury przez `/data` |
+| 2 | `Stage 2: …` | Playwright: master-detail, sortowanie, filtr, dashboard, drill-down |
+| 3 | `Stage 3: …` | `pytest -m llm`: scenariusze A–G; `adk web` ładuje agenta |
+| 4 | `Stage 4: …` | Playwright `@llm`: A i B z czatu w aplikacji |
+| 5 | `Stage 5: …` | pytest: zamówienie znika z bazy; Playwright: znika z grida, anulowanie nic nie robi |
+| 6 | `Stage 6: …` | Playwright: zapisany widok otwiera się z menu po odświeżeniu; `@llm`: D–G z czatu |
+| 7 | `Stage 7: …` | instrukcja agenta (czytelne kolumny), README, `docs/solutions/`, przegląd kodu |
+
+### Przegląd kodu (etap 7)
+
+Przegląd całej gałęzi zgłosił 10 uwag; wszystkie poprawione:
+spóźniona odpowiedź czatu po otwarciu innego widoku (przerwanie strumienia), utrata sortowania i filtrów grida po odświeżeniu (poprzednie dane do czasu nadejścia nowych), znaczek „zapisany jako” po zmianach z czatu („niezapisane zmiany”), niewidoczny błąd akcji bez potwierdzenia, komponent spoza układu przechodzący walidację, nazwa widoku różniąca się wielkością liter i nazwa z samych spacji, nazwy testów e2e i komunikat wyjątku po angielsku, martwy kod.
+
+## 6. Poza planem
 
 Zgodnie z `CLAUDE.md`: bez zabezpieczeń przed prompt injection, audytu, limitów tokenów, logowania, uprawnień, wydajności, a11y, i18n, wersjonowania.

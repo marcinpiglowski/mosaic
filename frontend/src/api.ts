@@ -75,13 +75,16 @@ export type ChatEvent =
 export async function streamChat(
   request: { session_id: string; message: string; view: ViewDefinition | null },
   onEvent: (event: ChatEvent) => void,
+  // Pozwala przerwać strumień (np. gdy użytkownik otworzył inny widok).
+  signal?: AbortSignal,
 ): Promise<void> {
   const response = await fetch(`${API}/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
+    signal,
   })
-  if (!response.ok || !response.body) throw new Error(`Czat niedostępny (${response.status})`)
+  if (!response.ok || !response.body) throw new Error(`chat unavailable (HTTP ${response.status})`)
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ''
   for (;;) {

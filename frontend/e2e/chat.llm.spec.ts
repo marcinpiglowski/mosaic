@@ -18,7 +18,7 @@ function gridsOnBoard(page: Page) {
   return page.getByTestId('board').locator('[data-testid^="grid-"][data-status]')
 }
 
-test('A i B: master-detail z czatu, potem trzeci grid bez zmiany istniejących @llm', async ({ page }) => {
+test('A and B: master-detail from chat, then a third grid keeping existing ones @llm', async ({ page }) => {
   test.setTimeout(4 * AGENT_TIMEOUT)
   await page.goto('/')
 
@@ -52,7 +52,7 @@ test('A i B: master-detail z czatu, potem trzeci grid bez zmiany istniejących @
   await page.screenshot({ path: 'test-results/chat-a-b.png' })
 })
 
-test('D, E, F i G: wykresy, drill-down, zapis z czatu i brak klocka @llm', async ({ page, request }) => {
+test('D, E, F and G: charts, drill-down, saving from chat and a missing block @llm', async ({ page, request }) => {
   test.setTimeout(5 * AGENT_TIMEOUT)
   const name = `Sprzedaż roczna ${Date.now()}`
   await page.goto('/')

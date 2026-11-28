@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
   await expectReady(page, 'grid-customers')
 })
 
-test('grid klientów ładuje dane, a zależne gridy czekają na wybór', async ({ page }) => {
+test('customers grid loads and dependent grids wait for a selection', async ({ page }) => {
   await expect(page.getByTestId('view-title')).toHaveText('Klienci, zamówienia i pozycje')
   await expect(page.getByTestId('grid-customers-count')).toHaveText('19 820 wierszy')
   await expect(block(page, 'grid-orders')).toHaveAttribute('data-status', 'waiting')
@@ -15,7 +15,7 @@ test('grid klientów ładuje dane, a zależne gridy czekają na wybór', async (
   await expect(block(page, 'grid-lines')).toContainText('Wybierz pozycję w „Zamówienia wybranego klienta”')
 })
 
-test('sortowanie po kolumnie zmienia kolejność wierszy', async ({ page }) => {
+test('sorting by a column reorders rows', async ({ page }) => {
   const header = block(page, 'grid-customers').getByRole('columnheader', { name: 'Liczba zamówień' })
   // Pierwsze kliknięcie – rosnąco, drugie – malejąco.
   await header.click()
@@ -30,14 +30,14 @@ test('sortowanie po kolumnie zmienia kolejność wierszy', async ({ page }) => {
   expect(first).toBeGreaterThanOrEqual(second)
 })
 
-test('filtr kolumny zawęża listę klientów', async ({ page }) => {
+test('column filter narrows the customer list', async ({ page }) => {
   await columnFilter(page, 'grid-customers', 'Klient').fill('Aaron Adams')
 
   await expect(cell(page, 'grid-customers', 'Aaron Adams')).toBeVisible()
   await expect(cell(page, 'grid-customers', 'Aaron Alexander')).toBeHidden()
 })
 
-test('zaznaczenie klienta pokazuje jego zamówienia, a zamówienia – pozycje', async ({ page }) => {
+test('selecting a customer shows its orders and selecting an order shows its lines', async ({ page }) => {
   await columnFilter(page, 'grid-customers', 'Klient').fill('Aaron Adams')
   // Filtr działa z opóźnieniem – czekamy, aż lista się zawęzi, zanim klikniemy wiersz.
   await expect(cell(page, 'grid-customers', 'Aaron Alexander')).toBeHidden()
@@ -52,7 +52,7 @@ test('zaznaczenie klienta pokazuje jego zamówienia, a zamówienia – pozycje',
   await expect(cell(page, 'grid-lines', 'Sport-100 Helmet, Red')).toBeVisible()
 })
 
-test('zmiana klienta czyści zaznaczenie zamówienia i jego pozycje', async ({ page }) => {
+test('changing the customer clears the order selection and its lines', async ({ page }) => {
   await columnFilter(page, 'grid-customers', 'Klient').fill('Aaron A')
   await expect(cell(page, 'grid-customers', 'Aaron Baker')).toBeHidden()
   await cell(page, 'grid-customers', 'Aaron Adams').click()

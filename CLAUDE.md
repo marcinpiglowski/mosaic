@@ -44,7 +44,9 @@ Zna Pythona, **nie zna frontendu**. Kod frontendu: prosty, popularne wzorce, kr�
 | Frontend (dev) | `frontend\` | `npm run dev` → http://localhost:5173 |
 | Build i lint frontendu | `frontend\` | `npm run build; npm run lint` |
 | Testy e2e | `frontend\` | `npm run test:e2e` (z agentem: `npm run test:e2e:llm`) |
-| Reset bazy | katalog główny | instrukcja w nagłówku `sql\01_restore_database.sql` |
+| Backend (dev) | `backend\` | `uv run uvicorn app.api:create_app --factory --port 8000` |
+| Agent w `adk web` | `backend\` | `uv run adk web agents --port 8001` |
+| Reset bazy | katalog główny | `README.md` → „Pierwsze uruchomienie”, krok 2 (`sql\01…03`, zawsze `sqlcmd -f 65001`) |
 
 Python 3.14 (`backend\.python-version`); zależności tylko przez `uv add` / `uv add --dev`, nigdy `pip install`. Pakiety npm przez `npm install`. API Google ADK sprawdzamy w zainstalowanym pakiecie (`backend\.venv\Lib\site-packages\google\adk\`), nie z pamięci.
 

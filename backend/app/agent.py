@@ -18,6 +18,7 @@ from app.errors import CatalogError, DatabaseError
 from app.models import ChartComponent, GridComponent, SelectComponent, ViewDefinition, ViewPatch
 from app.settings import Settings
 from app.validator import ViewValidator
+from app.views import SavedViewSummary
 
 VIEW_STATE_KEY = "view"
 SAVED_VIEW_STATE_KEY = "saved_view"
@@ -56,6 +57,9 @@ Rules:
 - If the user asks for something the catalog cannot do (a map, a data source that does not
   exist, a component type that does not exist), say honestly what is missing and do not
   build a substitute. If the request is ambiguous, ask a short question instead of guessing.
+- In grids list readable columns in `columns`: leave out technical id columns (role
+  "key", e.g. CustomerID) unless the user asks for them or they are the only identifier.
+  Bindings may still use hidden columns - the selected row always has all source columns.
 - Give components short Polish titles and lowercase English ids (customers, orders).
 - Reply to the user in Polish, briefly (1-3 sentences): what you changed or what is missing.
   Do not repeat the definition in the reply.
@@ -65,7 +69,7 @@ Rules:
 class SavedViewStore(Protocol):
     """Zapis widoku pod nazwą (repozytorium widoków); agent nie czyta przez nie danych."""
 
-    def save(self, name: str, definition: ViewDefinition) -> int: ...
+    def save(self, name: str, definition: ViewDefinition) -> SavedViewSummary: ...
 
 
 class ViewDesignTools:
@@ -172,15 +176,17 @@ class ViewDesignTools:
         """
         assert self._saved_views is not None
         view = self._current_view(tool_context)
+        if not name.strip():
+            return {"status": "error", "error": "the view name is empty"}
         if not view.components:
             return {"status": "error", "error": "the board is empty; nothing to save"}
         try:
-            view_id = self._saved_views.save(name, view)
+            saved = self._saved_views.save(name.strip(), view)
         except DatabaseError as exc:
             # Do agenta trafia tylko kategoria błędu, nigdy treść z bazy.
             return {"status": "error", "error": exc.category}
-        tool_context.state[SAVED_VIEW_STATE_KEY] = {"id": view_id, "name": name}
-        return {"status": "ok", "id": view_id, "name": name}
+        tool_context.state[SAVED_VIEW_STATE_KEY] = saved.model_dump()
+        return {"status": "ok", **saved.model_dump()}
 
     def _current_view(self, tool_context: ToolContext) -> ViewDefinition:
         stored = tool_context.state.get(VIEW_STATE_KEY)

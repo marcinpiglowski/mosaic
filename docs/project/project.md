@@ -77,11 +77,18 @@ Struktura repozytorium:
 backend/
   pyproject.toml      # uv, Python 3.14
   catalog/            # components.yaml, datasources.yaml, actions.yaml
+  agents/mosaic/      # root_agent dla `adk web`
   app/
-    models.py         # Pydantic: ViewDefinition i elementy
+    settings.py       # konfiguracja z .env
+    errors.py         # wyjątki aplikacji
+    models.py         # Pydantic: ViewDefinition i elementy, ViewPatch
     catalog.py        # ładowanie i wyszukiwanie w katalogu
+    validator.py      # reguły katalogu dla definicji widoku
+    data.py           # wywołanie procedury z katalogu (jedyny moduł z pyodbc)
+    views.py          # zapisane widoki (app.SavedView)
     agent.py          # ADK LlmAgent + narzędzia
-    data.py           # wywołanie procedury z katalogu
+    chat.py           # sesje ADK i zdarzenia czatu (SSE)
+    bootstrap.py      # składanie obiektów (API i adk web)
     api.py            # FastAPI
   tests/
 sql/

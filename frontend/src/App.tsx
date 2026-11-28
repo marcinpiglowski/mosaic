@@ -21,6 +21,8 @@ export default function App() {
   const [savedViews, setSavedViews] = useState<SavedViewSummary[]>([])
   const [currentSaved, setCurrentSaved] = useState<SavedViewSummary | null>(null)
   const [openError, setOpenError] = useState<string | null>(null)
+  // Widok zmieniony w czacie po ostatnim zapisie/otwarciu – znaczek „zapisany jako” byłby mylący.
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
 
   const refreshSavedViews = useCallback(() => {
     fetchSavedViews()
@@ -42,8 +44,15 @@ export default function App() {
   const openView = (definition: ViewDefinition | null, saved: SavedViewSummary | null = null) => {
     setView(definition)
     setCurrentSaved(saved)
+    setHasUnsavedChanges(false)
     setOpenError(null)
     setViewKey((key) => key + 1)
+  }
+
+  // Poprawka od agenta: nowy widok na tablicy, ale bez czyszczenia zaznaczeń (ten sam klucz).
+  const applyAgentView = (definition: ViewDefinition) => {
+    setView(definition)
+    setHasUnsavedChanges(true)
   }
 
   const openSavedView = (summary: SavedViewSummary) => {
@@ -55,6 +64,7 @@ export default function App() {
   // Widok zapisany przyciskiem albo przez agenta („Zapisz to jako …”) – odświeżamy menu.
   const handleSaved = (saved: SavedViewSummary) => {
     setCurrentSaved(saved)
+    setHasUnsavedChanges(false)
     refreshSavedViews()
   }
 
@@ -123,8 +133,10 @@ export default function App() {
                     {view.title}
                   </Title>
                   {currentSaved && (
-                    <Badge variant="light" data-testid="view-saved-as">
-                      zapisany jako „{currentSaved.name}”
+                    <Badge variant="light" color={hasUnsavedChanges ? 'orange' : 'blue'} data-testid="view-saved-as">
+                      {hasUnsavedChanges
+                        ? `niezapisane zmiany (widok „${currentSaved.name}”)`
+                        : `zapisany jako „${currentSaved.name}”`}
                     </Badge>
                   )}
                 </Group>
@@ -138,7 +150,7 @@ export default function App() {
 
         <AppShell.Aside>
           {/* Nowy widok (z menu) = nowa rozmowa; poprawki od agenta rozmowy nie przerywają. */}
-          <ChatPanel key={viewKey} view={view} onView={setView} onSaved={handleSaved} />
+          <ChatPanel key={viewKey} view={view} onView={applyAgentView} onSaved={handleSaved} />
         </AppShell.Aside>
       </AppShell>
     </CatalogContext.Provider>

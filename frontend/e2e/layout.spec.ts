@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('strona otwiera się z menu, tablicą i czatem', async ({ page }) => {
+test('page opens with menu, board and chat', async ({ page }) => {
   await page.goto('/')
 
   await expect(page.getByTestId('app-menu')).toBeVisible()

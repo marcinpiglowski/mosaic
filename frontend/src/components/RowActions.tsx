@@ -28,15 +28,21 @@ export default function RowActions({ gridId, actions, target, selections, onClos
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const confirmMessage = (action: GridAction) =>
-    catalog.actions.find((candidate) => candidate.name === action.action)?.confirm_message ?? 'Czy na pewno?'
+  // Opis akcji z katalogu: czy wymaga potwierdzenia i jaką treścią.
+  const specOf = (action: GridAction) => catalog.actions.find((candidate) => candidate.name === action.action)
 
-  const needsConfirmation = (action: GridAction) =>
-    catalog.actions.find((candidate) => candidate.name === action.action)?.confirm ?? true
+  // Błąd pokazujemy w oknie akcji – także dla akcji bez potwierdzenia (okno otwiera się wtedy z błędem).
+  const fail = (action: GridAction, row: Row, message: string) => {
+    setError(message)
+    setPending({ action, row })
+  }
 
   const run = async (action: GridAction, row: Row) => {
     const resolved = resolveParams(action.params, selections, row)
-    if (!resolved.ready) return
+    if (!resolved.ready) {
+      fail(action, row, `Najpierw wybierz pozycję w komponencie „${resolved.waitingFor}”.`)
+      return
+    }
     setRunning(true)
     setError(null)
     try {
@@ -44,7 +50,7 @@ export default function RowActions({ gridId, actions, target, selections, onClos
       setPending(null)
       onDone()
     } catch (exception) {
-      setError((exception as Error).message)
+      fail(action, row, (exception as Error).message)
     } finally {
       setRunning(false)
     }
@@ -54,7 +60,8 @@ export default function RowActions({ gridId, actions, target, selections, onClos
     if (!target) return
     const row = target.row
     onClose()
-    if (needsConfirmation(action)) setPending({ action, row })
+    setError(null)
+    if (specOf(action)?.confirm ?? true) setPending({ action, row })
     else void run(action, row)
   }
 
@@ -81,7 +88,7 @@ export default function RowActions({ gridId, actions, target, selections, onClos
         centered
         data-testid="confirm-action"
       >
-        {pending && <Text mb="md">{confirmMessage(pending.action)}</Text>}
+        {pending && <Text mb="md">{specOf(pending.action)?.confirm_message ?? 'Czy na pewno?'}</Text>}
         {error && (
           <Alert color="red" mb="md" title="Akcja nie powiodła się">
             {error}

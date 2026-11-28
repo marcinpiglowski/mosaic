@@ -12,6 +12,7 @@ from app.data import Database, ProcedureRunner
 from app.models import ViewDefinition, ViewPatch
 from app.settings import Settings
 from app.validator import ViewValidator
+from app.views import SavedViewSummary
 
 CATALOG = Catalog.from_directory(Settings().catalog_dir)
 
@@ -29,9 +30,9 @@ class InMemorySavedViews:
     def __init__(self) -> None:
         self.saved: dict[str, ViewDefinition] = {}
 
-    def save(self, name: str, definition: ViewDefinition) -> int:
+    def save(self, name: str, definition: ViewDefinition) -> SavedViewSummary:
         self.saved[name] = definition
-        return len(self.saved)
+        return SavedViewSummary(id=len(self.saved), name=name)
 
 
 def make_tools() -> tuple[ViewDesignTools, InMemorySavedViews]:

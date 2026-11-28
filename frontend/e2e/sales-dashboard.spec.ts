@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   await expectReady(page, 'chart-categories')
 })
 
-test('rok jest wybrany domyślnie, wykresy są narysowane, produkty czekają na kategorię', async ({ page }) => {
+test('year is preselected, charts render and products wait for a category', async ({ page }) => {
   await expect(page.getByTestId('select-year-input')).toHaveValue('2025')
   await expect(block(page, 'chart-monthly').locator('svg')).toBeVisible()
   await expect(block(page, 'chart-monthly')).toContainText('Marża %')
@@ -16,7 +16,7 @@ test('rok jest wybrany domyślnie, wykresy są narysowane, produkty czekają na 
   await expect(block(page, 'grid-products')).toContainText('Wybierz pozycję w „Udział kategorii w przychodzie”')
 })
 
-test('zmiana roku przeładowuje wykresy', async ({ page }) => {
+test('changing the year reloads the charts', async ({ page }) => {
   await page.getByTestId('select-year-input').click()
   await page.getByRole('option', { name: '2023' }).click()
 
@@ -25,7 +25,7 @@ test('zmiana roku przeładowuje wykresy', async ({ page }) => {
   await expectReady(page, 'chart-categories')
 })
 
-test('kliknięcie wycinka kategorii pokazuje produkty tej kategorii (drill-down)', async ({ page }) => {
+test('clicking a category slice shows its products (drill-down)', async ({ page }) => {
   // „Bikes” to ponad 80% przychodu – zajmuje całą lewą połowę koła (środek wykresu: 50%, 55%).
   const chart = block(page, 'chart-categories').locator('svg').first()
   const box = await chart.boundingBox()

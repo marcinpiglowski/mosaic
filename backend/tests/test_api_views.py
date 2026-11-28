@@ -57,3 +57,20 @@ def test_invalid_view_is_not_saved(client: TestClient) -> None:
 def test_missing_view_is_not_found(client: TestClient) -> None:
     assert client.get("/views/-1").status_code == 404
     assert client.delete("/views/-1").status_code == 404
+
+
+def test_blank_name_is_rejected(client: TestClient) -> None:
+    response = client.post("/views", json={"name": "   ", "definition": EXAMPLE})
+
+    assert response.status_code == 422
+
+
+def test_name_differing_only_in_case_overwrites_and_keeps_stored_name(client: TestClient) -> None:
+    name = f"Test {uuid.uuid4().hex[:8]}"
+    first = client.post("/views", json={"name": name, "definition": EXAMPLE}).json()
+    try:
+        second = client.post("/views", json={"name": name.upper(), "definition": EXAMPLE}).json()
+
+        assert second == {"id": first["id"], "name": name}
+    finally:
+        client.delete(f"/views/{first['id']}")
