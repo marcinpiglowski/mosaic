@@ -1,0 +1,39 @@
+{
+  "title": "Klienci, zamówienia i pozycje",
+  "layout": { "direction": "column", "items": ["customers", "orders", "lines"] },
+  "components": [
+    {
+      "id": "customers",
+      "type": "grid",
+      "title": "Klienci",
+      "source": { "name": "app.GetCustomers", "params": {} },
+      "columns": ["CustomerName", "CustomerType", "Territory", "CountryCode", "OrderCount"]
+    },
+    {
+      "id": "orders",
+      "type": "grid",
+      "title": "Zamówienia wybranego klienta",
+      "source": {
+        "name": "app.GetOrdersByCustomer",
+        "params": { "CustomerID": { "from": "customers", "field": "CustomerID" } }
+      },
+      "actions": [
+        {
+          "action": "app.DeleteOrder",
+          "label": "Usuń zamówienie",
+          "params": { "SalesOrderID": { "row": "SalesOrderID" } }
+        }
+      ]
+    },
+    {
+      "id": "lines",
+      "type": "grid",
+      "title": "Pozycje wybranego zamówienia",
+      "source": {
+        "name": "app.GetOrderLines",
+        "params": { "SalesOrderID": { "from": "orders", "field": "SalesOrderID" } }
+      },
+      "columns": ["ProductName", "ProductNumber", "OrderQty", "UnitPrice", "DiscountPct", "LineTotal"]
+    }
+  ]
+}

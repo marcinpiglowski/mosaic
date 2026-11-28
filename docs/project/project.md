@@ -64,7 +64,7 @@ Zasady implementacji:
 | Reset bazy | ponowne odtworzenie backupu z opcją Overwrite (`sql/01_restore_database.sql`) |
 | Backend | Python, FastAPI, Pydantic, `pyodbc` (ODBC Driver 18) |
 | Agent | Google ADK, `LlmAgent` z `AnthropicLlm(model="claude-sonnet-5-5")`, `ANTHROPIC_API_KEY` w `.env`; sesje: `Runner` + `InMemorySessionService` |
-| Frontend | React + TypeScript + Vite, Mantine (AppShell: menu u góry, czat z boku), AG Grid Community, Apache ECharts (`echarts-for-react`) |
+| Frontend | React + TypeScript + Vite, Mantine (AppShell: menu u góry, czat z boku), AG Grid Community, Apache ECharts (własna cienka obudowa `EChart.tsx`) |
 | Komunikacja | REST + SSE (strumień odpowiedzi czatu) |
 | Testy | `pytest` (backend), **Playwright** (frontend, end-to-end) |
 | Proces | Claude Code + plugin Compound Engineering |

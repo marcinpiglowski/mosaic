@@ -48,6 +48,8 @@ datasources:
          description: "Region sprzedaży, np. Northwest, Canada, France"}
       - {name: CountryCode, type: string, label: Kraj, role: dimension,
          description: "Kod kraju ISO, np. US, CA, FR"}
+      - {name: OrderCount, type: int, label: Liczba zamówień, role: measure, unit: szt., summable: true,
+         description: "Ile zamówień złożył klient (0 = brak zamówień)"}
 
   - name: app.GetOrdersByCustomer
     description: >-
@@ -86,8 +88,8 @@ datasources:
       - {name: ProductNumber, type: string, label: Numer produktu, role: attribute}
       - {name: OrderQty, type: int, label: Ilość, role: measure, unit: szt., summable: true}
       - {name: UnitPrice, type: decimal, label: Cena jedn., role: measure, unit: USD, summable: false}
-      - {name: UnitPriceDiscount, type: decimal, label: Rabat, role: measure, unit: "%", summable: false,
-         description: "Rabat jako ułamek (0.10 = 10%)"}
+      - {name: DiscountPct, type: decimal, label: Rabat %, role: measure, unit: "%", summable: false,
+         description: "Rabat w procentach ceny jednostkowej (10 = 10%)"}
       - {name: LineTotal, type: decimal, label: Wartość, role: measure, unit: USD, summable: true}
 
   - name: app.GetProducts

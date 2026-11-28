@@ -30,7 +30,7 @@ Zna Pythona, **nie zna frontendu**. Kod frontendu: prosty, popularne wzorce, kr�
 - Baza: lokalny SQL Server, `AdventureWorksPOC` (kopia pełnej AdventureWorks2025: schematy `Sales`, `Person`, `Production`). Procedury i tabele POC w schemacie `app`. Reset bazy = odtworzenie backupu z Overwrite (robi właściciel).
 - Backend: Python, FastAPI, Pydantic, `pyodbc` (ODBC Driver 18 for SQL Server).
 - Agent: Google ADK, `LlmAgent` z `AnthropicLlm(model="claude-sonnet-5-5")` – **nie** goły napis `"claude-..."` (ten kieruje do Vertex AI). Sesje: `Runner` + `InMemorySessionService`. Testy agenta najpierw w `adk web`.
-- Frontend: React + TypeScript + Vite, Mantine (AppShell), AG Grid Community, Apache ECharts (`echarts-for-react`).
+- Frontend: React + TypeScript + Vite, Mantine (AppShell), AG Grid Community, Apache ECharts (własna obudowa `EChart.tsx` – `echarts-for-react` nie przekazywał kliknięć przy ECharts 6 / React 19).
 - Komunikacja: REST + SSE dla czatu.
 - Testy: `pytest` (backend), Playwright (frontend e2e). Testy z prawdziwym agentem oznaczone `@llm`, uruchamiane tylko ręcznie. Komponenty mają atrybuty `data-testid`.
 

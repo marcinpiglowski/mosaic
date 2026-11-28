@@ -1,0 +1,76 @@
+// Typy definicji widoku – odpowiednik modeli Pydantic z backend/app/models.py.
+// Zmiana po jednej stronie wymaga zmiany po drugiej.
+
+// Wartość z zaznaczenia innego komponentu: { from: 'customers', field: 'CustomerID' }
+export type SelectionBinding = { from: string; field: string }
+// Wartość z wiersza, na którym otwarto menu kontekstowe (tylko w akcjach): { row: 'SalesOrderID' }
+export type RowBinding = { row: string }
+export type Scalar = number | string | boolean | null
+
+export type ParamValue = SelectionBinding | Scalar
+export type ActionParamValue = RowBinding | SelectionBinding | Scalar
+
+export type SourceRef = { name: string; params: Record<string, ParamValue> }
+
+export type GridAction = {
+  action: string
+  label: string
+  params: Record<string, ActionParamValue>
+}
+
+type BaseComponent = { id: string; title?: string | null; source: SourceRef }
+
+export type GridComponent = BaseComponent & {
+  type: 'grid'
+  columns?: string[] | null
+  actions?: GridAction[]
+}
+
+export type ChartSeries = { field: string; kind?: 'bar' | 'line' | null; axis?: 'left' | 'right' }
+
+export type ChartComponent = BaseComponent & {
+  type: 'chart'
+  chart_type: 'bar' | 'line' | 'bar-line' | 'pie'
+  category: string
+  series: ChartSeries[]
+}
+
+export type SelectComponent = BaseComponent & {
+  type: 'select'
+  value_field: string
+  label_field?: string | null
+}
+
+export type Component = GridComponent | ChartComponent | SelectComponent
+
+export type Layout = { direction: 'column' | 'row'; items: (string | Layout)[] }
+
+export type ViewDefinition = { title: string; layout: Layout; components: Component[] }
+
+// Wiersz danych z procedury (kolumna → wartość) i wynik /data/{source}.
+export type Row = Record<string, unknown>
+export type QueryResult = { columns: string[]; rows: Row[] }
+
+// Katalog (GET /catalog) – frontend używa go do etykiet kolumn, formatowania i potwierdzeń akcji.
+export type CatalogColumn = {
+  name: string
+  type: 'int' | 'decimal' | 'string' | 'date' | 'bool'
+  label: string
+  role: 'key' | 'dimension' | 'measure' | 'attribute'
+  unit?: string | null
+}
+export type CatalogDataSource = { name: string; description: string; columns: CatalogColumn[] }
+export type CatalogAction = { name: string; confirm: boolean; confirm_message: string }
+export type Catalog = { datasources: CatalogDataSource[]; actions: CatalogAction[] }
+
+// Zapisany widok (GET /views, GET /views/{id}).
+export type SavedViewSummary = { id: number; name: string }
+export type SavedView = SavedViewSummary & { definition: ViewDefinition }
+
+export function isSelectionBinding(value: unknown): value is SelectionBinding {
+  return typeof value === 'object' && value !== null && 'from' in value && 'field' in value
+}
+
+export function isRowBinding(value: unknown): value is RowBinding {
+  return typeof value === 'object' && value !== null && 'row' in value
+}

@@ -27,11 +27,17 @@ BEGIN
         COALESCE(s.Name, CONCAT_WS(N' ', p.FirstName, p.LastName)) AS CustomerName,
         CASE WHEN c.StoreID IS NOT NULL THEN N'Sklep' ELSE N'Osoba' END AS CustomerType,
         t.Name AS Territory,
-        t.CountryRegionCode AS CountryCode
+        t.CountryRegionCode AS CountryCode,
+        COALESCE(o.OrderCount, 0) AS OrderCount
     FROM Sales.Customer AS c
     LEFT JOIN Sales.Store AS s ON s.BusinessEntityID = c.StoreID
     LEFT JOIN Person.Person AS p ON p.BusinessEntityID = c.PersonID
     LEFT JOIN Sales.SalesTerritory AS t ON t.TerritoryID = c.TerritoryID
+    LEFT JOIN (
+        SELECT CustomerID, COUNT(*) AS OrderCount
+        FROM Sales.SalesOrderHeader
+        GROUP BY CustomerID
+    ) AS o ON o.CustomerID = c.CustomerID
     ORDER BY CustomerName;
 END;
 GO
@@ -79,7 +85,7 @@ BEGIN
         p.ProductNumber,
         d.OrderQty,
         d.UnitPrice,
-        d.UnitPriceDiscount,
+        CAST(d.UnitPriceDiscount * 100 AS decimal(5, 2)) AS DiscountPct,
         d.LineTotal
     FROM Sales.SalesOrderDetail AS d
     JOIN Production.Product AS p ON p.ProductID = d.ProductID

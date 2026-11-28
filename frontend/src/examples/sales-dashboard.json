@@ -1,0 +1,53 @@
+{
+  "title": "Sprzedaż w roku",
+  "layout": {
+    "direction": "column",
+    "items": ["year", { "direction": "row", "items": ["monthly", "categories"] }, "products"]
+  },
+  "components": [
+    {
+      "id": "year",
+      "type": "select",
+      "title": "Rok",
+      "source": { "name": "app.GetOrderYears", "params": {} },
+      "value_field": "Year"
+    },
+    {
+      "id": "monthly",
+      "type": "chart",
+      "title": "Sprzedaż miesięczna i marża %",
+      "chart_type": "bar-line",
+      "source": {
+        "name": "app.GetSalesByMonth",
+        "params": { "Year": { "from": "year", "field": "Year" } }
+      },
+      "category": "MonthName",
+      "series": [
+        { "field": "Revenue", "kind": "bar", "axis": "left" },
+        { "field": "MarginPct", "kind": "line", "axis": "right" }
+      ]
+    },
+    {
+      "id": "categories",
+      "type": "chart",
+      "title": "Udział kategorii w przychodzie",
+      "chart_type": "pie",
+      "source": {
+        "name": "app.GetSalesByCategory",
+        "params": { "Year": { "from": "year", "field": "Year" } }
+      },
+      "category": "CategoryName",
+      "series": [{ "field": "Revenue" }]
+    },
+    {
+      "id": "products",
+      "type": "grid",
+      "title": "Produkty klikniętej kategorii",
+      "source": {
+        "name": "app.GetProducts",
+        "params": { "CategoryID": { "from": "categories", "field": "CategoryID" } }
+      },
+      "columns": ["ProductName", "ProductNumber", "CategoryName", "SubcategoryName", "Color", "ListPrice"]
+    }
+  ]
+}

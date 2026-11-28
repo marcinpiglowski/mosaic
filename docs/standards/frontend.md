@@ -10,7 +10,7 @@ Właściciel zna Pythona, nie zna frontendu. Kod ma dać się przeczytać i zmie
 
 ## 2. Stos i czego nie dodajemy
 
-- React + TypeScript + Vite, Mantine (layout `AppShell`, przyciski, modale, powiadomienia), AG Grid Community (gridy), Apache ECharts przez `echarts-for-react` (wykresy).
+- React + TypeScript + Vite, Mantine (layout `AppShell`, przyciski, modale, powiadomienia), AG Grid Community (gridy), Apache ECharts przez własną obudowę `components/EChart.tsx` (wykresy).
 - **Nie dodajemy** bibliotek do stanu globalnego (Redux, Zustand), routera, bibliotek do pobierania danych (React Query, axios) ani CSS-in-JS. Wystarczą `useState`, `useEffect`, `fetch` i komponenty Mantine. Nowa biblioteka tylko wtedy, gdy rozwiązuje konkretny problem etapu – z jednym zdaniem uzasadnienia w planie.
 
 ## 3. Struktura
