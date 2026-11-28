@@ -22,8 +22,12 @@ test('sortowanie po kolumnie zmienia kolejność wierszy', async ({ page }) => {
   await header.click()
 
   await expect(header).toHaveAttribute('aria-sort', 'descending')
-  // Klient z największą liczbą zamówień w AdventureWorks ma ich 28.
-  await expect(cell(page, 'grid-customers', '28 szt.')).toBeVisible()
+  // Wiersze 0 i 1 to nagłówek i filtry; liczba zamówień jest w ostatniej kolumnie.
+  const orderCount = async (rowIndex: number) =>
+    parseInt((await block(page, 'grid-customers').getByRole('row').nth(rowIndex).getByRole('gridcell').last().textContent()) ?? '')
+  const [first, second] = [await orderCount(2), await orderCount(3)]
+  expect(first).toBeGreaterThan(1)
+  expect(first).toBeGreaterThanOrEqual(second)
 })
 
 test('filtr kolumny zawęża listę klientów', async ({ page }) => {

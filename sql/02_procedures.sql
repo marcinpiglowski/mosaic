@@ -10,6 +10,10 @@
   albo backend\catalog\actions.yaml (modyfikacja). Zmiana kolumn = zmiana katalogu.
 */
 SET NOCOUNT ON;
+-- sqlcmd domyślnie ma QUOTED_IDENTIFIER OFF, a procedura zapamiętuje to ustawienie.
+-- Usuwanie z tabel z kolumnami wyliczanymi (Sales.SalesOrderHeader) wymaga ON.
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
 GO
 
 IF SCHEMA_ID(N'app') IS NULL

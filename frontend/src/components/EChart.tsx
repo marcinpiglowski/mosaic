@@ -25,7 +25,12 @@ export default function EChart({ option, onClick }: EChartProps) {
     const chart = echarts.init(container, undefined, { renderer: 'svg' })
     chart.on('click', (params) => onClickRef.current(params.dataIndex))
     // Wykres dopasowuje się do rozmiaru ramki (np. po zmianie szerokości okna).
-    const observer = new ResizeObserver(() => chart.resize())
+    // resize() w następnej klatce – inaczej przeglądarka zgłasza „ResizeObserver loop”.
+    const observer = new ResizeObserver(() =>
+      requestAnimationFrame(() => {
+        if (!chart.isDisposed()) chart.resize()
+      }),
+    )
     observer.observe(container)
     chartRef.current = chart
     return () => {
