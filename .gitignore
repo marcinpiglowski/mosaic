@@ -19,3 +19,6 @@ db-backup/*.bak
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# ADK dev UI (adk web): local sessions and artifacts
+.adk/

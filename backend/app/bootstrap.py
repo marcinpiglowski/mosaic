@@ -1,0 +1,41 @@
+"""Composition root: składa wszystkie obiekty aplikacji w jednym miejscu (API i adk web)."""
+
+from dataclasses import dataclass
+
+from google.adk.agents import LlmAgent
+
+from app.agent import ViewDesignerAgentFactory, ViewDesignTools
+from app.catalog import Catalog
+from app.data import Database, ProcedureRunner
+from app.settings import Settings
+from app.validator import ViewValidator
+
+
+@dataclass(frozen=True, slots=True)
+class Services:
+    """Gotowe, połączone ze sobą obiekty aplikacji."""
+
+    settings: Settings
+    catalog: Catalog
+    database: Database
+    runner: ProcedureRunner
+    validator: ViewValidator
+    tools: ViewDesignTools
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> Services:
+        catalog = Catalog.from_directory(settings.catalog_dir)
+        database = Database(settings.db_connection_string)
+        validator = ViewValidator(catalog)
+        return cls(
+            settings=settings,
+            catalog=catalog,
+            database=database,
+            runner=ProcedureRunner(catalog, database),
+            validator=validator,
+            # Narzędzia agenta dostają katalog i walidator – nigdy bazy do odczytu danych.
+            tools=ViewDesignTools(catalog, validator, saved_views=None),
+        )
+
+    def create_agent(self) -> LlmAgent:
+        return ViewDesignerAgentFactory(self.settings, self.tools).create()

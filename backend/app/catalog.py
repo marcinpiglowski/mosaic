@@ -172,6 +172,14 @@ class Catalog(CatalogModel):
             )
         return found
 
+    def procedure(self, name: str) -> DataSource | Action:
+        """Źródło danych albo akcja o podanej nazwie."""
+        specs: list[DataSource | Action] = [*self.datasources, *self.actions]
+        found = next((spec for spec in specs if spec.name == name), None)
+        if found is None:
+            raise UnknownCatalogItemError(f"unknown data source or action {name!r}")
+        return found
+
     def has_datasource(self, name: str) -> bool:
         return any(source.name == name for source in self.datasources)
 
