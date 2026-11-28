@@ -94,6 +94,31 @@ def test_schema_explains_how_to_link_sources() -> None:
     )
 
 
+def test_search_marks_sheets_and_lists_them_last() -> None:
+    tools, _ = make_tools()
+
+    results = cast(list[dict[str, object]], tools.search_datasources("zamówienia")["results"])
+    sheet_of = {result["name"]: result["sheet"] for result in results}
+    names = list(sheet_of)
+
+    assert sheet_of["app.GetOrdersSheet"] is True
+    assert sheet_of["app.GetOrdersByCustomer"] is False
+    assert names.index("app.GetOrdersByCustomer") < names.index("app.GetOrdersSheet")
+
+
+def test_schema_shows_filters_and_where_their_values_come_from() -> None:
+    tools, _ = make_tools()
+
+    schema = tools.get_datasource_schema("app.GetOrdersSheet")
+    params = cast(list[dict[str, object]], schema["params"])
+
+    assert schema["sheet"] is True
+    assert next(param for param in params if param["name"] == "OrderYear")["filter"] is True
+    assert "parameter OrderYear (Year.Year) can come from app.GetOrderYears.Year" in cast(
+        list[str], schema["links"]
+    )
+
+
 def test_schema_of_unknown_source_returns_error() -> None:
     tools, _ = make_tools()
 

@@ -26,3 +26,8 @@ class Settings(BaseSettings):
         default=SecretStr(""), validation_alias="ANTHROPIC_API_KEY"
     )
     catalog_dir: Path = REPOSITORY_ROOT / "backend" / "catalog"
+    # Najwięcej wierszy płachty w jednej odpowiedzi /data – płachta bez filtrów nie zadławi
+    # przeglądarki. Źródła dedykowane zwracają zawsze całość.
+    max_rows: int = 20_000
+    # Jak długo płachta leży w pamięci backendu (akcje i tak czyszczą ją od razu).
+    sheet_cache_seconds: float = 300

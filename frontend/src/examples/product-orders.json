@@ -1,0 +1,23 @@
+{
+  "title": "Produkty i ich zamówienia",
+  "layout": { "direction": "column", "items": ["products", "lines"] },
+  "components": [
+    {
+      "id": "products",
+      "type": "grid",
+      "title": "Produkty",
+      "source": { "name": "app.GetProducts", "params": {} },
+      "columns": ["ProductName", "ProductNumber", "CategoryName", "SubcategoryName", "Color", "ListPrice"]
+    },
+    {
+      "id": "lines",
+      "type": "grid",
+      "title": "Zamówienia z wybranym produktem",
+      "source": {
+        "name": "app.GetOrderLinesSheet",
+        "params": { "ProductID": { "from": "products", "field": "ProductID" } }
+      },
+      "columns": ["SalesOrderNumber", "OrderDate", "CustomerName", "Territory", "OrderQty", "LineTotal"]
+    }
+  ]
+}

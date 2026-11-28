@@ -34,7 +34,12 @@ class Services:
             settings=settings,
             catalog=catalog,
             database=database,
-            runner=ProcedureRunner(catalog, database),
+            runner=ProcedureRunner(
+                catalog,
+                database,
+                max_rows=settings.max_rows,
+                sheet_cache_seconds=settings.sheet_cache_seconds,
+            ),
             validator=validator,
             saved_views=saved_views,
             # Narzędzia agenta dostają katalog, walidator i zapis widoków – nigdy odczytu danych.

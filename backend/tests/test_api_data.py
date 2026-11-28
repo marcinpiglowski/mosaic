@@ -19,7 +19,7 @@ SAMPLE_PARAMS: dict[str, str] = {
 def test_every_datasource_returns_rows_with_catalog_columns(
     client: TestClient, source: DataSource
 ) -> None:
-    params = {param.name: SAMPLE_PARAMS[param.name] for param in source.params}
+    params = {param.name: SAMPLE_PARAMS[param.name] for param in source.params if not param.filter}
 
     response = client.get(f"/data/{source.name}", params=params)
 
@@ -27,6 +27,61 @@ def test_every_datasource_returns_rows_with_catalog_columns(
     body = response.json()
     assert body["columns"] == source.column_names
     assert len(body["rows"]) > 0
+
+
+def test_filter_on_a_sheet_keeps_only_matching_rows(client: TestClient) -> None:
+    body = client.get("/data/app.GetOrdersSheet", params={"OrderYear": "2022"}).json()
+
+    assert body["rows"]
+    assert {row["OrderYear"] for row in body["rows"]} == {2022}
+    assert body["total_rows"] == len(body["rows"])
+
+
+def test_filters_can_be_combined(client: TestClient) -> None:
+    params = {"CustomerID": "29825", "OrderYear": "2024"}
+    body = client.get("/data/app.GetOrdersSheet", params=params).json()
+
+    assert body["rows"]
+    assert {(row["CustomerID"], row["OrderYear"]) for row in body["rows"]} == {(29825, 2024)}
+
+
+def test_product_filter_finds_the_orders_containing_a_product(client: TestClient) -> None:
+    body = client.get("/data/app.GetOrderLinesSheet", params={"ProductID": "870"}).json()
+
+    assert body["rows"]
+    assert {row["ProductID"] for row in body["rows"]} == {870}
+    assert all(row["SalesOrderNumber"].startswith("SO") for row in body["rows"])
+
+
+def test_text_filter_ignores_letter_case(client: TestClient) -> None:
+    upper = client.get("/data/app.GetCustomers", params={"CountryCode": "FR"}).json()
+    lower = client.get("/data/app.GetCustomers", params={"CountryCode": "fr"}).json()
+
+    assert upper["rows"]
+    assert {row["CountryCode"] for row in upper["rows"]} == {"FR"}
+    assert lower["total_rows"] == upper["total_rows"]
+
+
+def test_filter_and_procedure_parameter_work_together(client: TestClient) -> None:
+    params = {"CategoryID": "1", "Color": "Red"}
+    rows = client.get("/data/app.GetProducts", params=params).json()["rows"]
+
+    assert rows
+    assert {(row["CategoryName"], row["Color"]) for row in rows} == {("Bikes", "Red")}
+
+
+def test_unfiltered_sheet_is_cut_to_the_row_limit(client: TestClient) -> None:
+    body = client.get("/data/app.GetOrderLinesSheet").json()
+
+    assert len(body["rows"]) == Settings().max_rows
+    assert body["total_rows"] > Settings().max_rows
+
+
+def test_filter_value_with_wrong_type_is_rejected(client: TestClient) -> None:
+    response = client.get("/data/app.GetOrdersSheet", params={"OrderYear": "last"})
+
+    assert response.status_code == 400
+    assert "not a valid int" in response.json()["error"]
 
 
 def test_optional_parameter_can_be_omitted(client: TestClient) -> None:

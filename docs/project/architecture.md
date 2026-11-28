@@ -26,6 +26,8 @@ Tablica (Whiteboard): https://claude.ai/artifact/RNScpSWC8rYkNK3J2gQD6f
 - **Akcje** – procedury modyfikujące/usuwające: typ operacji, wymagane potwierdzenie.
 - **Encje i relacje** – np. Klient → Zamówienia; znaczenie parametrów (CustomerID = Klient.CustomerID). Dzięki temu agent sam składa master-detail.
 
+- **Płachty i filtry** – płachta (`sheet: true`) to szerokie źródło z całą encją (np. wszystkie zamówienia z klientem i rokiem). Filtry (`filter: true`) to parametry, które nie trafiają do procedury: warstwa wywołań zawęża nimi wiersze w pamięci (równość po kolumnie o tej samej nazwie). Dla agenta i renderera filtr wygląda jak parametr – wiąże się z zaznaczeniem albo stałą. Płachty są trzymane w pamięci backendu (czyszczone po każdej akcji i po 5 minutach). Dedykowana procedura ma pierwszeństwo; płachta jest dla powiązań, dla których nie warto pisać osobnej procedury.
+
 Jakość metadanych katalogu (opisy biznesowe, relacje, role kolumn) to główny czynnik sukcesu – agent nie może „podejrzeć” danych, żeby się domyślić, co oznacza kolumna.
 
 ## 4. Izolacja danych od LLM

@@ -1,0 +1,33 @@
+{
+  "title": "Zamówienia roku",
+  "layout": { "direction": "column", "items": ["year", "orders", "lines"] },
+  "components": [
+    {
+      "id": "year",
+      "type": "select",
+      "title": "Rok",
+      "source": { "name": "app.GetOrderYears", "params": {} },
+      "value_field": "Year"
+    },
+    {
+      "id": "orders",
+      "type": "grid",
+      "title": "Zamówienia z wybranego roku",
+      "source": {
+        "name": "app.GetOrdersSheet",
+        "params": { "OrderYear": { "from": "year", "field": "Year" } }
+      },
+      "columns": ["SalesOrderNumber", "OrderDate", "CustomerName", "Territory", "Status", "TotalDue"]
+    },
+    {
+      "id": "lines",
+      "type": "grid",
+      "title": "Pozycje wybranego zamówienia",
+      "source": {
+        "name": "app.GetOrderLines",
+        "params": { "SalesOrderID": { "from": "orders", "field": "SalesOrderID" } }
+      },
+      "columns": ["ProductName", "OrderQty", "UnitPrice", "DiscountPct", "LineTotal"]
+    }
+  ]
+}

@@ -16,11 +16,14 @@ export type DataState =
 // danych (źródło + parametry, bez licznika odświeżeń).
 type Response = { requestKey: string; dataKey: string; state: DataState }
 
+// Stały pusty wynik (ten sam obiekt przy każdym rysowaniu – grid nie kasuje przez to zaznaczenia).
+const EMPTY: DataState = { status: 'ready', result: { columns: [], rows: [], total_rows: 0 } }
+
 export function useSourceData(source: SourceRef, selections: Selections, refreshKey = 0): DataState {
   const resolved = resolveParams(source.params, selections)
   // Klucz zapytania jako tekst: efekt uruchamia się tylko przy faktycznej zmianie parametrów,
   // a nie przy każdym rysowaniu (obiekty w JS są za każdym razem nowe).
-  const dataKey = resolved.ready ? JSON.stringify([source.name, resolved.params]) : null
+  const dataKey = resolved.ready && !resolved.emptyBinding ? JSON.stringify([source.name, resolved.params]) : null
   const requestKey = dataKey === null ? null : JSON.stringify([dataKey, refreshKey])
   const [response, setResponse] = useState<Response | null>(null)
 
@@ -43,6 +46,7 @@ export function useSourceData(source: SourceRef, selections: Selections, refresh
   }, [requestKey])
 
   if (!resolved.ready) return { status: 'waiting', waitingFor: resolved.waitingFor }
+  if (resolved.emptyBinding) return EMPTY
   if (response?.requestKey === requestKey) return response.state
   // Samo odświeżenie tych samych danych (np. po usunięciu zamówienia): pokazujemy poprzednie
   // dane do czasu nadejścia nowych – grid nie znika i zachowuje sortowanie oraz filtry.

@@ -98,6 +98,51 @@ def test_master_detail_iteration_and_delete_action() -> None:
     assert orders.actions[0].model_dump()["params"] == {"SalesOrderID": {"row": "SalesOrderID"}}
 
 
+def test_orders_of_a_year_use_the_sheet_filter() -> None:
+    conversation = Conversation()
+
+    # H. Płachta zamówień z filtrem roku; pozycje z dedykowanej procedury
+    conversation.say(
+        "Potrzebuję widoku master-detail: na górze combobox z latami, pod nim zamówienia z "
+        "wybranego roku, a na dole pozycje klikniętego zamówienia."
+    )
+    view = conversation.current()
+    grids = grids_by_source(view)
+    assert set(grids) == {"app.GetOrdersSheet", "app.GetOrderLines"}
+    year = binding(grids["app.GetOrdersSheet"], "OrderYear")
+    select = next(c for c in view.components if c.id == year.from_)
+    assert isinstance(select, SelectComponent)
+    assert (select.source.name, year.field) == ("app.GetOrderYears", "Year")
+    lines = binding(grids["app.GetOrderLines"], "SalesOrderID")
+    assert (lines.from_, lines.field) == (grids["app.GetOrdersSheet"].id, "SalesOrderID")
+
+
+def test_orders_containing_a_product_use_the_lines_sheet() -> None:
+    conversation = Conversation()
+
+    # I. Produkt → zamówienia, na których występuje (płachta pozycji z filtrem produktu)
+    conversation.say(
+        "Pokaż listę produktów, a pod nią zamówienia, na których występuje zaznaczony produkt."
+    )
+    grids = grids_by_source(conversation.current())
+    assert set(grids) == {"app.GetProducts", "app.GetOrderLinesSheet"}
+    product = binding(grids["app.GetOrderLinesSheet"], "ProductID")
+    assert (product.from_, product.field) == (grids["app.GetProducts"].id, "ProductID")
+
+
+def test_constant_filter_and_dedicated_source_preferred_over_sheet() -> None:
+    conversation = Conversation()
+
+    # J. Filtr stały na liście klientów; zamówienia z dedykowanej procedury, nie z płachty
+    conversation.say("Pokaż klientów z Francji, a pod spodem zamówienia zaznaczonego klienta.")
+    grids = grids_by_source(conversation.current())
+    assert set(grids) == {"app.GetCustomers", "app.GetOrdersByCustomer"}
+    customer_filter = grids["app.GetCustomers"].source.params
+    assert customer_filter in ({"CountryCode": "FR"}, {"Territory": "France"})
+    orders = binding(grids["app.GetOrdersByCustomer"], "CustomerID")
+    assert (orders.from_, orders.field) == (grids["app.GetCustomers"].id, "CustomerID")
+
+
 def test_charts_drill_down_save_and_missing_block() -> None:
     conversation = Conversation()
 

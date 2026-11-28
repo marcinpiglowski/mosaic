@@ -195,6 +195,88 @@ BEGIN
 END;
 GO
 
+/*
+  Płachty: szerokie źródła z całą encją i kolumnami złączonych tabel, bez parametrów.
+  Zawężanie (rok, klient, produkt…) robi backend w pamięci na podstawie filtrów z katalogu,
+  więc nowe powiązanie w widoku nie wymaga nowej procedury.
+*/
+
+-- Płachta zamówień: nagłówek z klientem, rokiem i terytorium (ok. 31 tys. wierszy).
+CREATE OR ALTER PROCEDURE app.GetOrdersSheet
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT
+        h.SalesOrderID,
+        h.SalesOrderNumber,
+        CAST(h.OrderDate AS date) AS OrderDate,
+        YEAR(h.OrderDate) AS OrderYear,
+        h.CustomerID,
+        COALESCE(s.Name, CONCAT_WS(N' ', p.FirstName, p.LastName)) AS CustomerName,
+        CASE WHEN c.StoreID IS NOT NULL THEN N'Sklep' ELSE N'Osoba' END AS CustomerType,
+        t.Name AS Territory,
+        t.CountryRegionCode AS CountryCode,
+        CASE h.Status
+            WHEN 1 THEN N'W realizacji'
+            WHEN 2 THEN N'Zatwierdzone'
+            WHEN 3 THEN N'Oczekuje na towar'
+            WHEN 4 THEN N'Odrzucone'
+            WHEN 5 THEN N'Wysłane'
+            WHEN 6 THEN N'Anulowane'
+        END AS Status,
+        CASE WHEN h.OnlineOrderFlag = 1 THEN N'Internet' ELSE N'Handlowiec' END AS Channel,
+        h.SubTotal,
+        h.TaxAmt,
+        h.Freight,
+        h.TotalDue
+    FROM Sales.SalesOrderHeader AS h
+    JOIN Sales.Customer AS c ON c.CustomerID = h.CustomerID
+    LEFT JOIN Sales.Store AS s ON s.BusinessEntityID = c.StoreID
+    LEFT JOIN Person.Person AS p ON p.BusinessEntityID = c.PersonID
+    LEFT JOIN Sales.SalesTerritory AS t ON t.TerritoryID = h.TerritoryID
+    ORDER BY h.OrderDate DESC, h.SalesOrderID DESC;
+END;
+GO
+
+-- Płachta pozycji zamówień: produkt, kategoria, zamówienie i klient (ok. 121 tys. wierszy).
+CREATE OR ALTER PROCEDURE app.GetOrderLinesSheet
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT
+        d.SalesOrderDetailID,
+        d.SalesOrderID,
+        h.SalesOrderNumber,
+        CAST(h.OrderDate AS date) AS OrderDate,
+        YEAR(h.OrderDate) AS OrderYear,
+        h.CustomerID,
+        COALESCE(s.Name, CONCAT_WS(N' ', pp.FirstName, pp.LastName)) AS CustomerName,
+        t.Name AS Territory,
+        d.ProductID,
+        p.Name AS ProductName,
+        p.ProductNumber,
+        pc.ProductCategoryID AS CategoryID,
+        pc.Name AS CategoryName,
+        ps.Name AS SubcategoryName,
+        d.OrderQty,
+        d.UnitPrice,
+        CAST(d.UnitPriceDiscount * 100 AS decimal(5, 2)) AS DiscountPct,
+        d.LineTotal
+    FROM Sales.SalesOrderDetail AS d
+    JOIN Sales.SalesOrderHeader AS h ON h.SalesOrderID = d.SalesOrderID
+    JOIN Sales.Customer AS c ON c.CustomerID = h.CustomerID
+    LEFT JOIN Sales.Store AS s ON s.BusinessEntityID = c.StoreID
+    LEFT JOIN Person.Person AS pp ON pp.BusinessEntityID = c.PersonID
+    LEFT JOIN Sales.SalesTerritory AS t ON t.TerritoryID = h.TerritoryID
+    JOIN Production.Product AS p ON p.ProductID = d.ProductID
+    LEFT JOIN Production.ProductSubcategory AS ps
+        ON ps.ProductSubcategoryID = p.ProductSubcategoryID
+    LEFT JOIN Production.ProductCategory AS pc
+        ON pc.ProductCategoryID = ps.ProductCategoryID
+    ORDER BY h.OrderDate DESC, d.SalesOrderID DESC, d.SalesOrderDetailID;
+END;
+GO
+
 -- Usuwa zamówienie razem z pozycjami i powodami sprzedaży (w jednej transakcji).
 -- Zwraca liczbę usuniętych nagłówków (0 = zamówienia już nie było).
 CREATE OR ALTER PROCEDURE app.DeleteOrder

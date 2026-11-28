@@ -1,23 +1,30 @@
 """Dostęp do SQL Servera. Jedyny moduł, który importuje pyodbc."""
 
-from collections.abc import Iterator
+import datetime as dt
+import time
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from decimal import Decimal
 
 import pyodbc
 from pydantic import BaseModel, ConfigDict
 
-from app.catalog import Catalog
+from app.catalog import Catalog, DataSource
 from app.errors import DatabaseError
 
 
 class QueryResult(BaseModel):
-    """Wynik procedury: nazwy kolumn i wiersze (kolumna → wartość)."""
+    """Wynik procedury: nazwy kolumn i wiersze (kolumna → wartość).
+
+    `total_rows` to liczba wierszy przed przycięciem do limitu – większa niż `len(rows)`,
+    gdy odpowiedź pokazuje tylko początek listy.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     columns: list[str]
     rows: list[dict[str, object]]
+    total_rows: int
 
 
 class Database:
@@ -59,7 +66,7 @@ class Database:
         with self.connection() as connection:
             cursor = connection.cursor().execute(statement, *params.values())
             if cursor.description is None:
-                return QueryResult(columns=[], rows=[])
+                return QueryResult(columns=[], rows=[], total_rows=0)
             columns = [column[0] for column in cursor.description]
             rows = [
                 {
@@ -68,7 +75,7 @@ class Database:
                 }
                 for row in cursor.fetchall()
             ]
-        return QueryResult(columns=columns, rows=rows)
+        return QueryResult(columns=columns, rows=rows, total_rows=len(rows))
 
     def _display_value(self, value: object) -> object:
         # Wiersze trafiają tylko do wyświetlenia w przeglądarce, gdzie kwoty są liczbami JS;
@@ -88,18 +95,75 @@ class Database:
 
 
 class ProcedureRunner:
-    """Wywołuje tylko procedury z katalogu i tylko z zadeklarowanymi parametrami."""
+    """Wywołuje tylko procedury z katalogu i tylko z zadeklarowanymi parametrami.
 
-    def __init__(self, catalog: Catalog, database: Database) -> None:
+    Filtry z katalogu (`filter: true`) zawężają wiersze w pamięci, a płachty (`sheet: true`)
+    są trzymane w pamięci podręcznej, żeby kolejne zawężenia nie czytały całości z bazy.
+    """
+
+    def __init__(
+        self,
+        catalog: Catalog,
+        database: Database,
+        max_rows: int = 20_000,
+        sheet_cache_seconds: float = 300,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         self._catalog = catalog
         self._database = database
+        self._max_rows = max_rows
+        self._sheet_cache_seconds = sheet_cache_seconds
+        self._clock = clock
+        # Klucz: (procedura, parametry procedury) → (czas pobrania, wynik).
+        self._sheets: dict[tuple[str, str], tuple[float, QueryResult]] = {}
+        # Licznik akcji: odczyt, który zaczął się przed akcją, nie zapisze starych danych.
+        self._generation = 0
 
     def read(self, source_name: str, raw_params: dict[str, object]) -> QueryResult:
-        """Dane źródła z katalogu (endpoint /data/{source})."""
+        """Dane źródła z katalogu (endpoint /data/{source}) po filtrach.
+
+        Płachty są przycinane do limitu wierszy; `total_rows` mówi, ile pasowało.
+        """
         source = self._catalog.datasource(source_name)
-        return self._database.execute_procedure(source.name, source.convert_params(raw_params))
+        procedure_params, filters = source.split_params(source.convert_params(raw_params))
+        result = self._fetch(source, procedure_params)
+        rows = [row for row in result.rows if self._matches(row, filters)]
+        shown = rows[: self._max_rows] if source.sheet else rows
+        return QueryResult(columns=result.columns, rows=shown, total_rows=len(rows))
 
     def execute(self, action_name: str, raw_params: dict[str, object]) -> QueryResult:
         """Akcja modyfikująca z katalogu (endpoint /actions/{action})."""
         action = self._catalog.action(action_name)
-        return self._database.execute_procedure(action.name, action.convert_params(raw_params))
+        try:
+            return self._database.execute_procedure(action.name, action.convert_params(raw_params))
+        finally:
+            # Akcja mogła zmienić dane – płachty pobierzemy od nowa przy następnym odczycie.
+            self._generation += 1
+            self._sheets.clear()
+
+    def _fetch(self, source: DataSource, params: dict[str, object]) -> QueryResult:
+        if not source.sheet:
+            return self._database.execute_procedure(source.name, params)
+        key = (source.name, repr(sorted(params.items())))
+        cached = self._sheets.get(key)
+        now = self._clock()
+        if cached is not None and now - cached[0] < self._sheet_cache_seconds:
+            return cached[1]
+        generation = self._generation
+        result = self._database.execute_procedure(source.name, params)
+        if generation == self._generation:
+            self._sheets[key] = (now, result)
+        return result
+
+    def _matches(self, row: dict[str, object], filters: dict[str, object]) -> bool:
+        return all(self._same(row.get(name), expected) for name, expected in filters.items())
+
+    def _same(self, actual: object, expected: object) -> bool:
+        # Kolumna datetime porównywana z filtrem daty: liczy się sam dzień.
+        if isinstance(actual, dt.datetime) and not isinstance(expected, dt.datetime):
+            actual = actual.date()
+        # Tekst bez względu na wielkość liter i spacje na brzegach: agent może wpisać
+        # „france” zamiast „France”.
+        if isinstance(actual, str) and isinstance(expected, str):
+            return actual.strip().casefold() == expected.strip().casefold()
+        return actual == expected

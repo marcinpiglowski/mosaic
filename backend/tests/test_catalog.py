@@ -1,6 +1,7 @@
 import pytest
+from pydantic import ValidationError
 
-from app.catalog import Catalog, ColumnRole, ValueType
+from app.catalog import Catalog, ColumnRole, DataSource, ValueType
 from app.errors import CatalogError, UnknownCatalogItemError
 from app.settings import Settings
 
@@ -35,6 +36,53 @@ def test_search_finds_orders_by_business_word() -> None:
     names = [spec.name for spec in CATALOG.search("zamówienia klienta")]
 
     assert "app.GetOrdersByCustomer" in names
+
+
+def test_search_puts_sheets_after_dedicated_sources() -> None:
+    results = CATALOG.search("zamówienia")
+    sheets = [isinstance(spec, DataSource) and spec.sheet for spec in results]
+
+    assert True in sheets
+    assert sheets == sorted(sheets)
+
+
+def test_filter_without_a_matching_column_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="needs a column of the same name"):
+        DataSource.model_validate(
+            {
+                "name": "app.X",
+                "description": "x",
+                "params": [
+                    {
+                        "name": "Year",
+                        "type": "int",
+                        "required": False,
+                        "filter": True,
+                        "description": "x",
+                    }
+                ],
+                "columns": [{"name": "OrderYear", "type": "int", "label": "Rok", "role": "key"}],
+            }
+        )
+
+
+def test_required_filter_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="must be optional"):
+        DataSource.model_validate(
+            {
+                "name": "app.X",
+                "description": "x",
+                "params": [{"name": "Year", "type": "int", "filter": True, "description": "x"}],
+                "columns": [{"name": "Year", "type": "int", "label": "Rok", "role": "key"}],
+            }
+        )
+
+
+def test_every_sheet_has_filters() -> None:
+    sheets = [source for source in CATALOG.datasources if source.sheet]
+
+    assert sheets
+    assert all(any(param.filter for param in sheet.params) for sheet in sheets)
 
 
 def test_search_without_matches_returns_whole_catalog() -> None:

@@ -3,6 +3,11 @@
 # wyjaśniać znaczenie kolumn. `refers_to: Encja.Pole` łączy kolumny i parametry
 # różnych procedur: z tego agent składa powiązania master-detail.
 #
+# Parametr z `filter: true` nie trafia do procedury: backend zawęża wiersze w pamięci
+# (równość) po kolumnie o tej samej nazwie i typie. Filtry są zawsze opcjonalne.
+# `sheet: true` = płachta: ogólne źródło z całą encją, używane, gdy żadne dedykowane
+# źródło nie pasuje do prośby.
+#
 # Typy: int, decimal, string, date, bool.
 # Role kolumn: key (identyfikator), dimension (oś/kategoria), measure (wartość liczbowa),
 # attribute (opis). Dla miar: unit (USD, %, szt.) i summable (czy wolno sumować).
@@ -34,9 +39,16 @@ datasources:
   - name: app.GetCustomers
     description: >-
       Lista wszystkich klientów (ok. 20 tys.) z nazwą, typem i terytorium sprzedaży.
-      Dobra jako lista nadrzędna (master) dla zamówień klienta.
+      Dobra jako lista nadrzędna (master) dla zamówień klienta. Filtry zawężają listę,
+      np. do klientów z jednego kraju albo terytorium.
     entity: Customer
-    params: []
+    params:
+      - {name: Territory, type: string, required: false, filter: true,
+         description: "Tylko klienci z tego terytorium, np. Northwest, Canada, France"}
+      - {name: CountryCode, type: string, required: false, filter: true,
+         description: "Tylko klienci z tego kraju (kod ISO, np. US, CA, FR, DE, GB, AU)"}
+      - {name: CustomerType, type: string, required: false, filter: true,
+         description: "Tylko klienci tego typu: Sklep albo Osoba"}
     columns:
       - {name: CustomerID, type: int, label: ID klienta, role: key, refers_to: Customer.CustomerID}
       - {name: AccountNumber, type: string, label: Numer konta, role: attribute}
@@ -100,6 +112,10 @@ datasources:
     params:
       - {name: CategoryID, type: int, required: false, refers_to: ProductCategory.CategoryID,
          description: "Kategoria produktów; brak = wszystkie produkty"}
+      - {name: SubcategoryName, type: string, required: false, filter: true,
+         description: "Tylko produkty z tej podkategorii, np. Mountain Bikes, Helmets, Jerseys"}
+      - {name: Color, type: string, required: false, filter: true,
+         description: "Tylko produkty w tym kolorze, np. Black, Red, Silver"}
     columns:
       - {name: ProductID, type: int, label: ID produktu, role: key, refers_to: Product.ProductID}
       - {name: ProductName, type: string, label: Produkt, role: dimension}
@@ -153,3 +169,89 @@ datasources:
     params: []
     columns:
       - {name: Year, type: int, label: Rok, role: key, refers_to: Year.Year}
+
+  # --- Płachty: używaj tylko, gdy żadne dedykowane źródło powyżej nie pasuje. ---
+
+  - name: app.GetOrdersSheet
+    description: >-
+      Płachta wszystkich zamówień (ok. 31 tys.) z klientem, rokiem, terytorium, statusem i
+      kwotami. Ogólne źródło – używaj tylko, gdy żadne dedykowane nie pasuje, np. zamówienia
+      z wybranego roku, z terytorium albo klienta w danym roku. Zawężaj filtrami (można
+      łączyć kilka); bez filtrów pokazuje tylko początek listy. Nie agreguje.
+    entity: Order
+    sheet: true
+    params:
+      - {name: OrderYear, type: int, required: false, filter: true, refers_to: Year.Year,
+         description: "Tylko zamówienia z tego roku"}
+      - {name: CustomerID, type: int, required: false, filter: true, refers_to: Customer.CustomerID,
+         description: "Tylko zamówienia tego klienta"}
+      - {name: Territory, type: string, required: false, filter: true,
+         description: "Tylko zamówienia z tego terytorium, np. Northwest, Canada, France"}
+      - {name: CountryCode, type: string, required: false, filter: true,
+         description: "Tylko zamówienia z tego kraju (kod ISO, np. US, CA, FR)"}
+      - {name: Status, type: string, required: false, filter: true,
+         description: "Tylko zamówienia w tym statusie, np. Wysłane, Anulowane"}
+      - {name: Channel, type: string, required: false, filter: true,
+         description: "Tylko zamówienia z tego kanału: Internet albo Handlowiec"}
+    columns:
+      - {name: SalesOrderID, type: int, label: ID zamówienia, role: key, refers_to: Order.SalesOrderID}
+      - {name: SalesOrderNumber, type: string, label: Numer, role: attribute}
+      - {name: OrderDate, type: date, label: Data zamówienia, role: dimension, granularity: day}
+      - {name: OrderYear, type: int, label: Rok, role: dimension, granularity: year, refers_to: Year.Year}
+      - {name: CustomerID, type: int, label: ID klienta, role: attribute, refers_to: Customer.CustomerID}
+      - {name: CustomerName, type: string, label: Klient, role: dimension,
+         description: "Nazwa sklepu albo imię i nazwisko osoby"}
+      - {name: CustomerType, type: string, label: Typ klienta, role: dimension,
+         description: "Słownik: Sklep, Osoba"}
+      - {name: Territory, type: string, label: Terytorium, role: dimension}
+      - {name: CountryCode, type: string, label: Kraj, role: dimension}
+      - {name: Status, type: string, label: Status, role: dimension,
+         description: "Słownik: W realizacji, Zatwierdzone, Oczekuje na towar, Odrzucone, Wysłane, Anulowane"}
+      - {name: Channel, type: string, label: Kanał, role: dimension,
+         description: "Słownik: Internet, Handlowiec"}
+      - {name: SubTotal, type: decimal, label: Wartość netto, role: measure, unit: USD, summable: true}
+      - {name: TaxAmt, type: decimal, label: Podatek, role: measure, unit: USD, summable: true}
+      - {name: Freight, type: decimal, label: Transport, role: measure, unit: USD, summable: true}
+      - {name: TotalDue, type: decimal, label: Do zapłaty, role: measure, unit: USD, summable: true}
+
+  - name: app.GetOrderLinesSheet
+    description: >-
+      Płachta wszystkich pozycji zamówień (ok. 121 tys.): produkt, kategoria, zamówienie,
+      data, klient. Ogólne źródło – używaj tylko, gdy żadne dedykowane nie pasuje, np. na
+      jakich zamówieniach występuje produkt, co kupował klient, sprzedaż kategorii w roku
+      jako lista pozycji. Pozycje jednego zamówienia daje dedykowane app.GetOrderLines.
+      Zawężaj filtrami (można łączyć kilka); bez filtrów pokazuje tylko początek listy.
+      Nie agreguje.
+    entity: OrderLine
+    sheet: true
+    params:
+      - {name: ProductID, type: int, required: false, filter: true, refers_to: Product.ProductID,
+         description: "Tylko pozycje z tym produktem"}
+      - {name: CategoryID, type: int, required: false, filter: true, refers_to: ProductCategory.CategoryID,
+         description: "Tylko pozycje z produktami tej kategorii"}
+      - {name: OrderYear, type: int, required: false, filter: true, refers_to: Year.Year,
+         description: "Tylko pozycje zamówień z tego roku"}
+      - {name: CustomerID, type: int, required: false, filter: true, refers_to: Customer.CustomerID,
+         description: "Tylko pozycje zamówień tego klienta"}
+      - {name: Territory, type: string, required: false, filter: true,
+         description: "Tylko pozycje zamówień z tego terytorium"}
+    columns:
+      - {name: SalesOrderDetailID, type: int, label: ID pozycji, role: key}
+      - {name: SalesOrderID, type: int, label: ID zamówienia, role: attribute, refers_to: Order.SalesOrderID}
+      - {name: SalesOrderNumber, type: string, label: Numer zamówienia, role: attribute}
+      - {name: OrderDate, type: date, label: Data zamówienia, role: dimension, granularity: day}
+      - {name: OrderYear, type: int, label: Rok, role: dimension, granularity: year, refers_to: Year.Year}
+      - {name: CustomerID, type: int, label: ID klienta, role: attribute, refers_to: Customer.CustomerID}
+      - {name: CustomerName, type: string, label: Klient, role: dimension}
+      - {name: Territory, type: string, label: Terytorium, role: dimension}
+      - {name: ProductID, type: int, label: ID produktu, role: attribute, refers_to: Product.ProductID}
+      - {name: ProductName, type: string, label: Produkt, role: dimension}
+      - {name: ProductNumber, type: string, label: Numer produktu, role: attribute}
+      - {name: CategoryID, type: int, label: ID kategorii, role: attribute, refers_to: ProductCategory.CategoryID}
+      - {name: CategoryName, type: string, label: Kategoria, role: dimension}
+      - {name: SubcategoryName, type: string, label: Podkategoria, role: dimension}
+      - {name: OrderQty, type: int, label: Ilość, role: measure, unit: szt., summable: true}
+      - {name: UnitPrice, type: decimal, label: Cena jedn., role: measure, unit: USD, summable: false}
+      - {name: DiscountPct, type: decimal, label: Rabat %, role: measure, unit: "%", summable: false,
+         description: "Rabat w procentach ceny jednostkowej (10 = 10%)"}
+      - {name: LineTotal, type: decimal, label: Wartość, role: measure, unit: USD, summable: true}

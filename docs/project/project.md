@@ -175,6 +175,11 @@ db-backup/            # AdventureWorks2025.bak (poza gitem)
 - **F. Zapis:** „Zapisz to jako »Sprzedaż roczna«.” → wpis w menu.
 - **G. Brak klocka:** prośba o coś spoza katalogu (np. mapa) → agent uczciwie mówi, czego nie ma.
 
+Płachty danych i filtry w pamięci (gałąź `feature/data-sheets`, plan: `docs/plans/2026-11-28-plachty-danych.md`):
+- **H. Zamówienia roku:** „Potrzebuję widoku master-detail: na górze combobox z latami, pod nim zamówienia z wybranego roku, a na dole pozycje klikniętego zamówienia.” → select z latami, zamówienia z płachty `GetOrdersSheet` z filtrem `OrderYear`, pozycje z `GetOrderLines`.
+- **I. Produkt → zamówienia:** „Pokaż listę produktów, a pod nią zamówienia, na których występuje zaznaczony produkt.” → produkty, pod nimi płachta `GetOrderLinesSheet` z filtrem `ProductID`.
+- **J. Filtr stały, dedykowane przed płachtą:** „Pokaż klientów z Francji, a pod spodem zamówienia zaznaczonego klienta.” → klienci z filtrem `CountryCode = FR`, zamówienia z dedykowanej `GetOrdersByCustomer`.
+
 ## 7. Procedury (pełna AdventureWorks, schemat `app`)
 
 | Procedura | Opis | Uwagi |
@@ -187,8 +192,12 @@ db-backup/            # AdventureWorks2025.bak (poza gitem)
 | `app.GetSalesByCategory @Year` | Sprzedaż per kategoria (zagregowane) | dla wykresu słupkowego i kołowego |
 | `app.GetOrderYears` | Lata, w których są zamówienia | do wyboru roku (combobox) |
 | `app.DeleteOrder @SalesOrderID` | Usuwa zamówienie w transakcji | najpierw `Sales.SalesOrderHeaderSalesReason` i `Sales.SalesOrderDetail`, potem nagłówek |
+| `app.GetOrdersSheet` | Płachta: wszystkie zamówienia z klientem, rokiem, terytorium | ok. 31 tys. wierszy; filtry w pamięci backendu |
+| `app.GetOrderLinesSheet` | Płachta: wszystkie pozycje z produktem, kategorią, zamówieniem, klientem | ok. 121 tys. wierszy; filtry w pamięci backendu |
 
 Agregacje dla wykresów robią procedury (decyzja na POC).
+
+**Płachty i filtry.** Zamiast dokładać procedurę dla każdego powiązania używanego w jednym widoku, płachta zwraca całą encję, a filtry z katalogu (`filter: true`) zawężają wiersze w pamięci backendu (równość, można łączyć). Filtry ma też `GetCustomers` (terytorium, kraj, typ) i `GetProducts` (podkategoria, kolor). Dedykowana procedura ma pierwszeństwo przed płachtą. Odpowiedź `/data` ma limit 20 000 wierszy (`MOSAIC_MAX_ROWS`); grid pokazuje wtedy „pokazano X z Y wierszy”. Szczegóły: `docs/brainstorms/2026-11-28-plachty-danych.md`.
 
 ## 8. Testy (minimum)
 

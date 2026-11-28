@@ -52,6 +52,44 @@ test('A and B: master-detail from chat, then a third grid keeping existing ones 
   await page.screenshot({ path: 'test-results/chat-a-b.png' })
 })
 
+test('H and I: views on data sheets built from chat @llm', async ({ page }) => {
+  test.setTimeout(3 * AGENT_TIMEOUT)
+  await page.goto('/')
+
+  // H: rok z comboboxa → zamówienia z płachty (filtr roku) → pozycje zamówienia.
+  await ask(
+    page,
+    'Potrzebuję widoku master-detail: na górze combobox z latami, pod nim zamówienia z wybranego roku, a na dole pozycje klikniętego zamówienia.',
+  )
+  await expect(gridsOnBoard(page)).toHaveCount(2)
+  const ordersId = (await gridsOnBoard(page).nth(0).getAttribute('data-testid'))!
+  const linesId = (await gridsOnBoard(page).nth(1).getAttribute('data-testid'))!
+  const yearInput = page.getByTestId('board').locator('[data-testid^="select-"][data-testid$="-input"]')
+  await yearInput.click()
+  await page.getByRole('option', { name: '2022' }).click()
+  await expect(page.getByTestId(`${ordersId}-count`)).toHaveText('1691 wierszy', { timeout: 15_000 })
+  await columnFilter(page, ordersId, 'Numer').fill('SO43659')
+  await expect(page.getByTestId(ordersId).getByRole('gridcell', { name: /^SO\d+$/ })).toHaveCount(1)
+  await cell(page, ordersId, 'SO43659').click()
+  await expect(page.getByTestId(`${linesId}-count`)).toHaveText('12 wierszy', { timeout: 15_000 })
+  await page.screenshot({ path: 'test-results/chat-h.png' })
+
+  // I: nowy widok – produkt → zamówienia, na których występuje.
+  await page.getByTestId('menu-new-view').click()
+  await ask(page, 'Pokaż listę produktów, a pod nią zamówienia, na których występuje zaznaczony produkt.')
+  await expect(gridsOnBoard(page)).toHaveCount(2)
+  const productsId = (await gridsOnBoard(page).nth(0).getAttribute('data-testid'))!
+  const productLinesId = (await gridsOnBoard(page).nth(1).getAttribute('data-testid'))!
+  await expectReady(page, productsId)
+  await expect(gridsOnBoard(page).nth(1)).toHaveAttribute('data-status', 'waiting')
+  await columnFilter(page, productsId, 'Produkt').fill('LL Touring Frame - Blue, 58')
+  await expect(cell(page, productsId, 'Adjustable Race')).toBeHidden()
+  await cell(page, productsId, 'LL Touring Frame - Blue, 58').click()
+  await expectReady(page, productLinesId)
+  await expect(cell(page, productLinesId, /^SO\d+$/)).toBeVisible()
+  await page.screenshot({ path: 'test-results/chat-i.png' })
+})
+
 test('D, E, F and G: charts, drill-down, saving from chat and a missing block @llm', async ({ page, request }) => {
   test.setTimeout(5 * AGENT_TIMEOUT)
   const name = `Sprzedaż roczna ${Date.now()}`

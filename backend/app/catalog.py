@@ -4,9 +4,10 @@ import datetime as dt
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from pathlib import Path
+from typing import Self
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.errors import CatalogError, UnknownCatalogItemError
 
@@ -72,6 +73,11 @@ class Parameter(CatalogModel):
     required: bool = True
     description: str
     refers_to: str | None = Field(default=None, description="Entity.Field this value identifies")
+    # Filtr nie trafia do procedury: backend zawęża wiersze po kolumnie o tej samej nazwie.
+    filter: bool = Field(
+        default=False,
+        description="Narrows the rows by equality on the column of the same name (in memory)",
+    )
 
 
 class Column(CatalogModel):
@@ -114,6 +120,27 @@ class ProcedureSpec(CatalogModel):
 
 class DataSource(ProcedureSpec):
     columns: list[Column]
+    # Płachta: ogólne źródło z całą encją, zawężane filtrami; dedykowane źródła mają pierwszeństwo.
+    sheet: bool = Field(
+        default=False,
+        description="General wide source narrowed by filters; prefer a dedicated source",
+    )
+
+    @model_validator(mode="after")
+    def _check_filters(self) -> Self:
+        for param in self.params:
+            if not param.filter:
+                continue
+            column = self.column(param.name)
+            if column is None or column.type is not param.type:
+                raise ValueError(
+                    f"{self.name}: filter {param.name} needs a column of the same name and type"
+                )
+            if param.required:
+                raise ValueError(f"{self.name}: filter {param.name} must be optional")
+            if param.type is ValueType.DECIMAL:
+                raise ValueError(f"{self.name}: filter {param.name} cannot be a decimal")
+        return self
 
     def column(self, name: str) -> Column | None:
         return next((column for column in self.columns if column.name == name), None)
@@ -122,11 +149,25 @@ class DataSource(ProcedureSpec):
     def column_names(self) -> list[str]:
         return [column.name for column in self.columns]
 
+    def split_params(
+        self, converted: dict[str, object]
+    ) -> tuple[dict[str, object], dict[str, object]]:
+        """Dzieli przekonwertowane parametry na parametry procedury i filtry wierszy."""
+        filters = {param.name for param in self.params if param.filter}
+        procedure = {name: value for name, value in converted.items() if name not in filters}
+        return procedure, {name: value for name, value in converted.items() if name in filters}
+
 
 class Action(ProcedureSpec):
     operation: str
     confirm: bool = True
     confirm_message: str
+
+    @model_validator(mode="after")
+    def _check_no_filters(self) -> Self:
+        if any(param.filter for param in self.params):
+            raise ValueError(f"{self.name}: actions cannot have filters")
+        return self
 
 
 class ComponentType(CatalogModel):
@@ -187,12 +228,15 @@ class Catalog(CatalogModel):
         """Źródła i akcje, w których opisie, nazwie lub kolumnach występuje któreś słowo.
 
         Pusty wynik dla niepustego zapytania zwraca całość – katalog jest mały, a agent
-        i tak wybiera na podstawie opisów.
+        i tak wybiera na podstawie opisów. Płachty są na końcu: dedykowane źródła mają
+        pierwszeństwo.
         """
         words = [word.lower() for word in query.split() if len(word) > 2]
         specs: list[ProcedureSpec] = [*self.datasources, *self.actions]
         matching = [spec for spec in specs if any(w in self._search_text(spec) for w in words)]
-        return matching or specs
+        return sorted(
+            matching or specs, key=lambda spec: isinstance(spec, DataSource) and spec.sheet
+        )
 
     def _search_text(self, spec: ProcedureSpec) -> str:
         parts = [spec.name, spec.description, spec.entity or ""]

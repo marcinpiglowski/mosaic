@@ -42,6 +42,7 @@ export default function GridBlock({ component, selections, onSelect, titleOf }: 
   const data = useSourceData(component.source, selections, refreshKey)
   const catalogColumns = useDataSource(component.source.name)?.columns ?? NO_COLUMNS
   const rows = data.status === 'ready' ? data.result.rows : null
+  const totalRows = data.status === 'ready' ? data.result.total_rows : 0
 
   // Nowe dane (np. zamówienia innego klienta) = stare zaznaczenie jest nieaktualne.
   useEffect(() => {
@@ -62,11 +63,17 @@ export default function GridBlock({ component, selections, onSelect, titleOf }: 
       data={data}
       titleOf={titleOf}
       footer={
-        rows && (
+        rows &&
+        (totalRows > rows.length ? (
+          // Backend przyciął listę do limitu – informujemy, że to nie wszystko.
+          <Text size="xs" c="orange" data-testid={`grid-${component.id}-count`} title="Zawęź filtry, aby zobaczyć resztę">
+            pokazano {rows.length.toLocaleString('pl-PL')} z {formatRowCount(totalRows)}
+          </Text>
+        ) : (
           <Text size="xs" c="dimmed" data-testid={`grid-${component.id}-count`}>
             {formatRowCount(rows.length)}
           </Text>
-        )
+        ))
       }
     >
       {(result) => (

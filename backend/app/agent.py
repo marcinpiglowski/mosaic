@@ -48,6 +48,16 @@ Rules:
   (for example Customer.CustomerID). Charts and selects can be masters too.
 - Prefer a parameter bound to a selection (for example a year `select`) over a
   constant value typed into the definition, unless the user names a fixed value.
+- Dedicated sources first: if a source with `sheet: false` can express the request
+  (for example orders of one customer -> app.GetOrdersByCustomer), use it. Use a sheet
+  (`sheet: true`, a wide general source) only when no dedicated source fits, for example
+  orders of a year or the orders that contain a product.
+- Filters are parameters with `filter: true`: they keep only the rows whose column of the
+  same name equals the value. They are optional, bind like any parameter (to a selection
+  or a constant the user named) and can be combined. Bind at least one filter on a sheet;
+  without filters it shows only the beginning of the list. Filters are exact matches only:
+  no ranges, no text search and no aggregation - charts need aggregated dedicated sources.
+  The grid's own column filters and sorting are always available to the user.
 - Charts: time -> line or bar-line, comparison -> bar, share of a whole -> pie
   (exactly one measure). Use a right axis for a measure with a different unit
   (for example % next to USD).
@@ -112,6 +122,8 @@ class ViewDesignTools:
     def search_datasources(self, query: str) -> dict[str, object]:
         """Finds data sources (read procedures) and actions (modifying procedures) by keywords.
 
+        Dedicated sources come first; sheets (wide general sources) come last.
+
         Args:
             query: Business words, e.g. "orders of a customer" or "sales by month".
         """
@@ -120,6 +132,7 @@ class ViewDesignTools:
                 {
                     "name": spec.name,
                     "kind": "datasource" if isinstance(spec, DataSource) else "action",
+                    "sheet": isinstance(spec, DataSource) and spec.sheet,
                     "description": spec.description,
                 }
                 for spec in self._catalog.search(query)

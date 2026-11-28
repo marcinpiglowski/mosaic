@@ -87,6 +87,19 @@ def test_binding_with_mismatched_type_is_reported() -> None:
     assert "has type string, but the parameter needs int" in VALIDATOR.validate(view)[0]
 
 
+def test_sheet_filters_are_optional_and_validated_like_parameters() -> None:
+    unfiltered = master_detail_with(source={"name": "app.GetOrdersSheet", "params": {}})
+    wrong_type = master_detail_with(
+        source={
+            "name": "app.GetOrdersSheet",
+            "params": {"OrderYear": {"from": "customers", "field": "CustomerName"}},
+        }
+    )
+
+    assert VALIDATOR.validate(unfiltered) == []
+    assert "parameter 'OrderYear'" in VALIDATOR.validate(wrong_type)[0]
+
+
 def test_binding_to_unknown_component_is_reported() -> None:
     view = master_detail_with(
         source={

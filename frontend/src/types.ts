@@ -48,8 +48,10 @@ export type Layout = { direction: 'column' | 'row'; items: (string | Layout)[] }
 export type ViewDefinition = { title: string; layout: Layout; components: Component[] }
 
 // Wiersz danych z procedury (kolumna → wartość) i wynik /data/{source}.
+// `total_rows` – ile wierszy pasowało przed przycięciem do limitu (większe niż rows.length,
+// gdy backend zwrócił tylko początek listy, np. płachtę bez filtrów).
 export type Row = Record<string, unknown>
-export type QueryResult = { columns: string[]; rows: Row[] }
+export type QueryResult = { columns: string[]; rows: Row[]; total_rows: number }
 
 // Katalog (GET /catalog) – frontend używa go do etykiet kolumn, formatowania i potwierdzeń akcji.
 export type CatalogColumn = {
