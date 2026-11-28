@@ -1,6 +1,6 @@
 // Wszystkie wywołania backendu w jednym miejscu.
 // Adresy zaczynają się od /api – serwer Vite przekazuje je do FastAPI (patrz vite.config.ts).
-import type { Catalog, QueryResult, SavedViewSummary, Scalar, ViewDefinition } from './types'
+import type { Catalog, QueryResult, SavedView, SavedViewSummary, Scalar, ViewDefinition } from './types'
 
 const API = '/api'
 
@@ -41,6 +41,23 @@ export function executeAction(action: string, params: Record<string, Scalar>): P
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ params }),
+  })
+}
+
+export function fetchSavedViews(): Promise<SavedViewSummary[]> {
+  return requestJson(`${API}/views`)
+}
+
+export function fetchSavedView(id: number): Promise<SavedView> {
+  return requestJson(`${API}/views/${id}`)
+}
+
+// Zapis pod istniejącą nazwą nadpisuje widok.
+export function saveView(name: string, definition: ViewDefinition): Promise<SavedViewSummary> {
+  return requestJson(`${API}/views`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, definition }),
   })
 }
 

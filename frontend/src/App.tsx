@@ -1,13 +1,14 @@
 // Główny układ ekranu: menu u góry, tablica z widokiem w środku, czat po prawej.
 // Tu żyje bieżąca definicja widoku – zmieniają ją przykłady, zapisane widoki i agent w czacie.
-import { AppShell, Badge, Button, Center, Group, Menu, Stack, Text, Title } from '@mantine/core'
-import { useEffect, useState } from 'react'
-import { fetchCatalog, fetchHealth, type Health } from './api'
+import { Alert, AppShell, Badge, Button, Center, Group, Menu, Stack, Text, Title } from '@mantine/core'
+import { useCallback, useEffect, useState } from 'react'
+import { fetchCatalog, fetchHealth, fetchSavedView, fetchSavedViews, type Health } from './api'
 import { CatalogContext } from './CatalogContext'
 import ChatPanel from './chat/ChatPanel'
+import SaveViewButton from './components/SaveViewButton'
 import { EXAMPLES } from './examples'
 import ViewRenderer from './renderer/ViewRenderer'
-import type { Catalog, ViewDefinition } from './types'
+import type { Catalog, SavedViewSummary, ViewDefinition } from './types'
 
 export default function App() {
   const [health, setHealth] = useState<Health | null>(null)
@@ -16,20 +17,45 @@ export default function App() {
   // Zmiana klucza = nowy widok od zera (czyste zaznaczenia). Poprawki z czatu klucza nie zmieniają,
   // dzięki czemu istniejące komponenty zachowują swój stan.
   const [viewKey, setViewKey] = useState(0)
+  // Zapisane widoki (menu „Widoki”) i ten, który jest teraz otwarty (jeśli był zapisany).
+  const [savedViews, setSavedViews] = useState<SavedViewSummary[]>([])
+  const [currentSaved, setCurrentSaved] = useState<SavedViewSummary | null>(null)
+  const [openError, setOpenError] = useState<string | null>(null)
 
-  // Po otwarciu strony: stan bazy (znaczek w nagłówku) i katalog (etykiety kolumn, akcje).
+  const refreshSavedViews = useCallback(() => {
+    fetchSavedViews()
+      .then(setSavedViews)
+      .catch(() => setSavedViews([]))
+  }, [])
+
+  // Po otwarciu strony: stan bazy, katalog (etykiety kolumn, akcje) i lista zapisanych widoków.
   useEffect(() => {
+    refreshSavedViews()
     fetchHealth()
       .then(setHealth)
       .catch(() => setHealth({ status: 'error', error: 'backend_unavailable' }))
     fetchCatalog()
       .then(setCatalog)
       .catch(() => setCatalog({ datasources: [], actions: [] }))
-  }, [])
+  }, [refreshSavedViews])
 
-  const openView = (definition: ViewDefinition | null) => {
+  const openView = (definition: ViewDefinition | null, saved: SavedViewSummary | null = null) => {
     setView(definition)
+    setCurrentSaved(saved)
+    setOpenError(null)
     setViewKey((key) => key + 1)
+  }
+
+  const openSavedView = (summary: SavedViewSummary) => {
+    fetchSavedView(summary.id)
+      .then((saved) => openView(saved.definition, summary))
+      .catch((error: Error) => setOpenError(error.message))
+  }
+
+  // Widok zapisany przyciskiem albo przez agenta („Zapisz to jako …”) – odświeżamy menu.
+  const handleSaved = (saved: SavedViewSummary) => {
+    setCurrentSaved(saved)
+    refreshSavedViews()
   }
 
   return (
@@ -42,6 +68,21 @@ export default function App() {
               <Button variant="subtle" data-testid="menu-new-view" onClick={() => openView(null)}>
                 Nowy widok
               </Button>
+              <Menu>
+                <Menu.Target>
+                  <Button variant="subtle" data-testid="menu-views">
+                    Widoki
+                  </Button>
+                </Menu.Target>
+                <Menu.Dropdown data-testid="menu-views-list">
+                  {savedViews.length === 0 && <Menu.Label>Brak zapisanych widoków</Menu.Label>}
+                  {savedViews.map((saved) => (
+                    <Menu.Item key={saved.id} onClick={() => openSavedView(saved)}>
+                      {saved.name}
+                    </Menu.Item>
+                  ))}
+                </Menu.Dropdown>
+              </Menu>
               <Menu>
                 <Menu.Target>
                   <Button variant="subtle" data-testid="menu-examples">
@@ -61,17 +102,32 @@ export default function App() {
                 </Menu.Dropdown>
               </Menu>
             </Group>
-            <HealthBadge health={health} />
+            <Group>
+              <SaveViewButton view={view} currentName={currentSaved?.name ?? null} onSaved={handleSaved} />
+              <HealthBadge health={health} />
+            </Group>
           </Group>
         </AppShell.Header>
 
         <AppShell.Main>
           <div data-testid="board">
+            {openError && (
+              <Alert color="red" mb="md" title="Nie udało się otworzyć widoku">
+                {openError}
+              </Alert>
+            )}
             {view && catalog ? (
               <Stack gap="md">
-                <Title order={2} data-testid="view-title">
-                  {view.title}
-                </Title>
+                <Group gap="sm">
+                  <Title order={2} data-testid="view-title">
+                    {view.title}
+                  </Title>
+                  {currentSaved && (
+                    <Badge variant="light" data-testid="view-saved-as">
+                      zapisany jako „{currentSaved.name}”
+                    </Badge>
+                  )}
+                </Group>
                 <ViewRenderer key={viewKey} view={view} />
               </Stack>
             ) : (
@@ -82,7 +138,7 @@ export default function App() {
 
         <AppShell.Aside>
           {/* Nowy widok (z menu) = nowa rozmowa; poprawki od agenta rozmowy nie przerywają. */}
-          <ChatPanel key={viewKey} view={view} onView={setView} onSaved={() => {}} />
+          <ChatPanel key={viewKey} view={view} onView={setView} onSaved={handleSaved} />
         </AppShell.Aside>
       </AppShell>
     </CatalogContext.Provider>

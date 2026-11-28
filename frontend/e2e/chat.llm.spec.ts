@@ -51,3 +51,42 @@ test('A i B: master-detail z czatu, potem trzeci grid bez zmiany istniejących @
   await expect(cell(page, linesId!, 'Sport-100 Helmet, Red')).toBeVisible()
   await page.screenshot({ path: 'test-results/chat-a-b.png' })
 })
+
+test('D, E, F i G: wykresy, drill-down, zapis z czatu i brak klocka @llm', async ({ page, request }) => {
+  test.setTimeout(5 * AGENT_TIMEOUT)
+  const name = `Sprzedaż roczna ${Date.now()}`
+  await page.goto('/')
+
+  await ask(
+    page,
+    'Pokaż sprzedaż miesięczną w wybranym roku jako słupki z linią marży, a obok udział kategorii produktów na wykresie kołowym.',
+  )
+  const charts = page.getByTestId('board').locator('[data-testid^="chart-"][data-status]')
+  await expect(charts).toHaveCount(2)
+  await expect(charts.nth(0)).toHaveAttribute('data-status', 'ready', { timeout: 15_000 })
+  await expect(charts.nth(1)).toHaveAttribute('data-status', 'ready', { timeout: 15_000 })
+
+  await ask(page, 'Po kliknięciu kategorii na wykresie pokaż produkty z tej kategorii.')
+  await expect(gridsOnBoard(page)).toHaveCount(1)
+  await expect(gridsOnBoard(page).first()).toHaveAttribute('data-status', 'waiting')
+
+  try {
+    await ask(page, `Zapisz to jako »${name}«.`)
+    await expect(page.getByTestId('view-saved-as')).toHaveText(`zapisany jako „${name}”`)
+
+    // G: prośba spoza katalogu nie zmienia widoku.
+    await ask(page, 'Pokaż klientów na mapie.')
+    await expect(page.getByTestId('chat-agent-message').last()).toContainText(/map/i)
+    await expect(charts).toHaveCount(2)
+
+    await page.reload()
+    await page.getByTestId('menu-views').click()
+    await page.getByTestId('menu-views-list').getByRole('menuitem', { name }).click()
+    await expect(charts).toHaveCount(2)
+    await expect(gridsOnBoard(page)).toHaveCount(1)
+  } finally {
+    const views: { id: number; name: string }[] = await (await request.get('/api/views')).json()
+    const saved = views.find((view) => view.name === name)
+    if (saved) await request.delete(`/api/views/${saved.id}`)
+  }
+})

@@ -21,5 +21,13 @@ class DatabaseError(MosaicError):
         self.category = category
 
 
+class InvalidViewError(MosaicError):
+    """Definicja widoku niezgodna z katalogiem (lista błędów walidatora)."""
+
+    def __init__(self, errors: list[str]) -> None:
+        super().__init__("; ".join(errors))
+        self.errors = errors
+
+
 class ViewNotFoundError(MosaicError):
     """Zapisany widok o podanym identyfikatorze nie istnieje."""

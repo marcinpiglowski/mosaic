@@ -7,19 +7,31 @@ from collections.abc import AsyncIterator
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.bootstrap import Services
 from app.catalog import Catalog
 from app.chat import ChatEvent, ChatService
 from app.data import QueryResult
-from app.errors import CatalogError, DatabaseError, UnknownCatalogItemError
+from app.errors import (
+    CatalogError,
+    DatabaseError,
+    InvalidViewError,
+    UnknownCatalogItemError,
+    ViewNotFoundError,
+)
 from app.models import ViewDefinition
 from app.settings import Settings
+from app.views import SavedView, SavedViewSummary
 
 
 class ActionRequest(BaseModel):
     params: dict[str, object] = {}
+
+
+class SaveViewRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    definition: ViewDefinition
 
 
 class ChatRequest(BaseModel):
@@ -59,6 +71,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def execute_action(action: str, body: ActionRequest) -> QueryResult:
         return services.runner.execute(action, body.params)
 
+    @app.get("/views")
+    def list_views() -> list[SavedViewSummary]:
+        return services.saved_views.list()
+
+    @app.get("/views/{view_id}")
+    def get_view(view_id: int) -> SavedView:
+        return services.saved_views.get(view_id)
+
+    @app.post("/views")
+    def save_view(body: SaveViewRequest) -> SavedViewSummary:
+        errors = services.validator.validate(body.definition)
+        if errors:
+            raise InvalidViewError(errors)
+        name = body.name.strip()
+        return SavedViewSummary(id=services.saved_views.save(name, body.definition), name=name)
+
+    @app.delete("/views/{view_id}", status_code=204)
+    def delete_view(view_id: int) -> None:
+        services.saved_views.delete(view_id)
+
     @app.post("/chat")
     def send_chat(body: ChatRequest) -> StreamingResponse:
         # Odpowiedź agenta jako strumień SSE: każde zdarzenie to linia "data: {json}".
@@ -86,6 +118,14 @@ def _register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(UnknownCatalogItemError)
     def unknown_item(_: Request, exc: UnknownCatalogItemError) -> JSONResponse:
         return JSONResponse({"error": str(exc)}, status_code=404)
+
+    @app.exception_handler(ViewNotFoundError)
+    def view_not_found(_: Request, exc: ViewNotFoundError) -> JSONResponse:
+        return JSONResponse({"error": str(exc)}, status_code=404)
+
+    @app.exception_handler(InvalidViewError)
+    def invalid_view(_: Request, exc: InvalidViewError) -> JSONResponse:
+        return JSONResponse({"error": str(exc)}, status_code=400)
 
     @app.exception_handler(CatalogError)
     def catalog_error(_: Request, exc: CatalogError) -> JSONResponse:
