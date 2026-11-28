@@ -81,7 +81,8 @@ export default function App() {
         </AppShell.Main>
 
         <AppShell.Aside>
-          <ChatPanel />
+          {/* Nowy widok (z menu) = nowa rozmowa; poprawki od agenta rozmowy nie przerywają. */}
+          <ChatPanel key={viewKey} view={view} onView={setView} onSaved={() => {}} />
         </AppShell.Aside>
       </AppShell>
     </CatalogContext.Provider>

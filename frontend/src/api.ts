@@ -1,6 +1,6 @@
 // Wszystkie wywołania backendu w jednym miejscu.
 // Adresy zaczynają się od /api – serwer Vite przekazuje je do FastAPI (patrz vite.config.ts).
-import type { Catalog, QueryResult, Scalar } from './types'
+import type { Catalog, QueryResult, SavedViewSummary, Scalar, ViewDefinition } from './types'
 
 const API = '/api'
 
@@ -42,4 +42,40 @@ export function executeAction(action: string, params: Record<string, Scalar>): P
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ params }),
   })
+}
+
+// Zdarzenie ze strumienia czatu (POST /chat) – odpowiada ChatEvent z backend/app/chat.py.
+export type ChatEvent =
+  | { type: 'text'; text: string }
+  | { type: 'tool'; tool: string }
+  | { type: 'view'; view: ViewDefinition }
+  | { type: 'saved'; saved: SavedViewSummary }
+  | { type: 'error'; text: string }
+  | { type: 'done' }
+
+// Wysyła wiadomość do agenta i wywołuje `onEvent` dla każdego zdarzenia strumienia SSE.
+// EventSource obsługuje tylko GET, więc strumień czytamy ręcznie z odpowiedzi fetch.
+export async function streamChat(
+  request: { session_id: string; message: string; view: ViewDefinition | null },
+  onEvent: (event: ChatEvent) => void,
+): Promise<void> {
+  const response = await fetch(`${API}/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  })
+  if (!response.ok || !response.body) throw new Error(`Czat niedostępny (${response.status})`)
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += value
+    // Zdarzenia SSE są oddzielone pustą linią; ostatni kawałek może być niepełny – czeka w buforze.
+    const chunks = buffer.split('\n\n')
+    buffer = chunks.pop() ?? ''
+    for (const chunk of chunks) {
+      if (chunk.startsWith('data: ')) onEvent(JSON.parse(chunk.slice(6)) as ChatEvent)
+    }
+  }
 }

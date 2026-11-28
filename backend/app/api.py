@@ -1,15 +1,20 @@
-"""Aplikacja FastAPI: składanie obiektów i cienkie endpointy.
+"""Aplikacja FastAPI: cienkie endpointy nad obiektami złożonymi w `Services`.
 
 Uruchomienie (w katalogu backend\\): uv run uvicorn app.api:create_app --factory --port 8000
 """
 
+from collections.abc import AsyncIterator
+
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
+from app.bootstrap import Services
 from app.catalog import Catalog
-from app.data import Database, ProcedureRunner, QueryResult
+from app.chat import ChatEvent, ChatService
+from app.data import QueryResult
 from app.errors import CatalogError, DatabaseError, UnknownCatalogItemError
+from app.models import ViewDefinition
 from app.settings import Settings
 
 
@@ -17,13 +22,18 @@ class ActionRequest(BaseModel):
     params: dict[str, object] = {}
 
 
+class ChatRequest(BaseModel):
+    session_id: str
+    message: str
+    # Widok, który użytkownik ma teraz na tablicy (None = pusta tablica).
+    view: ViewDefinition | None = None
+
+
 # module-level: fabryka aplikacji wołana przez uvicorn (--factory) i testy
 def create_app(settings: Settings | None = None) -> FastAPI:
-    """Składa obiekty aplikacji (composition root) i rejestruje endpointy."""
-    settings = settings or Settings()  # wartości z .env
-    catalog = Catalog.from_directory(settings.catalog_dir)
-    database = Database(settings.db_connection_string)
-    runner = ProcedureRunner(catalog, database)
+    """Składa obiekty aplikacji i rejestruje endpointy."""
+    services = Services.from_settings(settings or Settings())  # wartości z .env
+    chat = ChatService(services.create_agent())
 
     app = FastAPI(title="Mosaic POC")
     _register_error_handlers(app)
@@ -31,25 +41,42 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/health")
     def health() -> JSONResponse:
         try:
-            name = database.current_database()
+            name = services.database.current_database()
         except DatabaseError as exc:
             return JSONResponse({"status": "error", "error": exc.category}, status_code=503)
         return JSONResponse({"status": "ok", "database": name})
 
     @app.get("/catalog")
     def get_catalog() -> Catalog:
-        return catalog
+        return services.catalog
 
     @app.get("/data/{source}")
     def read_data(source: str, request: Request) -> QueryResult:
         # Parametry procedury przychodzą jako parametry adresu (?CustomerID=5).
-        return runner.read(source, dict(request.query_params))
+        return services.runner.read(source, dict(request.query_params))
 
     @app.post("/actions/{action}")
     def execute_action(action: str, body: ActionRequest) -> QueryResult:
-        return runner.execute(action, body.params)
+        return services.runner.execute(action, body.params)
+
+    @app.post("/chat")
+    def send_chat(body: ChatRequest) -> StreamingResponse:
+        # Odpowiedź agenta jako strumień SSE: każde zdarzenie to linia "data: {json}".
+        events = chat.send(body.session_id, body.message, body.view)
+        return StreamingResponse(_as_sse(events), media_type="text/event-stream")
 
     return app
+
+
+# module-level: zamiana strumienia zdarzeń na format SSE, używana tylko przez endpoint czatu
+async def _as_sse(events: AsyncIterator[ChatEvent]) -> AsyncIterator[str]:
+    try:
+        async for event in events:
+            yield f"data: {event.model_dump_json(exclude_none=True)}\n\n"
+    except Exception as exc:  # noqa: BLE001 - błąd agenta ma trafić do czatu, nie zerwać strumień
+        error = ChatEvent(type="error", text=f"{type(exc).__name__}: {exc}")
+        yield f"data: {error.model_dump_json(exclude_none=True)}\n\n"
+        yield f"data: {ChatEvent(type='done').model_dump_json(exclude_none=True)}\n\n"
 
 
 # module-level: rejestracja handlerów błędów należy do składania aplikacji, nie do endpointów
