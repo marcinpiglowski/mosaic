@@ -9,15 +9,18 @@ from decimal import Decimal
 import pyodbc
 from pydantic import BaseModel, ConfigDict
 
-from app.catalog import Catalog, DataSource
-from app.errors import DatabaseError
+from app.aggregation import Aggregator
+from app.catalog import Catalog, Column, DataSource
+from app.errors import CatalogError, DatabaseError
+from app.models import Aggregate
 
 
 class QueryResult(BaseModel):
     """Wynik procedury: nazwy kolumn i wiersze (kolumna → wartość).
 
     `total_rows` to liczba wierszy przed przycięciem do limitu – większa niż `len(rows)`,
-    gdy odpowiedź pokazuje tylko początek listy.
+    gdy odpowiedź pokazuje tylko początek listy. `column_info` opisuje kolumny wyniku
+    agregacji (których nie ma w katalogu); bez agregacji frontend bierze opis z katalogu.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -25,6 +28,7 @@ class QueryResult(BaseModel):
     columns: list[str]
     rows: list[dict[str, object]]
     total_rows: int
+    column_info: list[Column] | None = None
 
 
 class Database:
@@ -114,22 +118,36 @@ class ProcedureRunner:
         self._max_rows = max_rows
         self._sheet_cache_seconds = sheet_cache_seconds
         self._clock = clock
+        self._aggregator = Aggregator()
         # Klucz: (procedura, parametry procedury) → (czas pobrania, wynik).
         self._sheets: dict[tuple[str, str], tuple[float, QueryResult]] = {}
         # Licznik akcji: odczyt, który zaczął się przed akcją, nie zapisze starych danych.
         self._generation = 0
 
-    def read(self, source_name: str, raw_params: dict[str, object]) -> QueryResult:
-        """Dane źródła z katalogu (endpoint /data/{source}) po filtrach.
+    def read(
+        self, source_name: str, raw_params: dict[str, object], aggregate: Aggregate | None = None
+    ) -> QueryResult:
+        """Dane źródła z katalogu (endpoint /data/{source}) po filtrach i agregacji.
 
         Płachty są przycinane do limitu wierszy; `total_rows` mówi, ile pasowało.
         """
         source = self._catalog.datasource(source_name)
+        if aggregate is not None:
+            errors = self._aggregator.errors(source, aggregate)
+            if errors:
+                raise CatalogError("; ".join(errors))
         procedure_params, filters = source.split_params(source.convert_params(raw_params))
         result = self._fetch(source, procedure_params)
         rows = [row for row in result.rows if self._matches(row, filters)]
+        columns, column_info = result.columns, None
+        if aggregate is not None:
+            rows = self._aggregator.apply(source, aggregate, rows)
+            column_info = self._aggregator.result_source(source, aggregate).columns
+            columns = [column.name for column in column_info]
         shown = rows[: self._max_rows] if source.sheet else rows
-        return QueryResult(columns=result.columns, rows=shown, total_rows=len(rows))
+        return QueryResult(
+            columns=columns, rows=shown, total_rows=len(rows), column_info=column_info
+        )
 
     def execute(self, action_name: str, raw_params: dict[str, object]) -> QueryResult:
         """Akcja modyfikująca z katalogu (endpoint /actions/{action})."""

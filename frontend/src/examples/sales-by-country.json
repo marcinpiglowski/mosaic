@@ -1,0 +1,61 @@
+{
+  "title": "Sprzedaż wg krajów",
+  "layout": {
+    "direction": "column",
+    "items": ["year", { "direction": "row", "items": ["chart", "countries"] }, "orders"]
+  },
+  "components": [
+    {
+      "id": "year",
+      "type": "select",
+      "title": "Rok",
+      "source": { "name": "app.GetOrderYears", "params": {} },
+      "value_field": "Year"
+    },
+    {
+      "id": "chart",
+      "type": "chart",
+      "title": "Sprzedaż w krajach",
+      "source": {
+        "name": "app.GetOrdersSheet",
+        "params": { "OrderYear": { "from": "year", "field": "Year" } },
+        "aggregate": { "group_by": ["CountryName"], "measures": [{ "function": "sum", "field": "SubTotal" }] }
+      },
+      "chart_type": "bar",
+      "category": "CountryName",
+      "series": [{ "field": "SubTotal" }]
+    },
+    {
+      "id": "countries",
+      "type": "grid",
+      "title": "Podsumowanie krajów",
+      "source": {
+        "name": "app.GetOrdersSheet",
+        "params": { "OrderYear": { "from": "year", "field": "Year" } },
+        "aggregate": {
+          "group_by": ["CountryName"],
+          "measures": [
+            { "function": "sum", "field": "SubTotal" },
+            { "function": "count" },
+            { "function": "max", "field": "SubTotal" },
+            { "function": "min", "field": "OrderDate" },
+            { "function": "max", "field": "OrderDate" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "orders",
+      "type": "grid",
+      "title": "Zamówienia z kraju klikniętego na wykresie",
+      "source": {
+        "name": "app.GetOrdersSheet",
+        "params": {
+          "OrderYear": { "from": "year", "field": "Year" },
+          "CountryName": { "from": "chart", "field": "CountryName" }
+        }
+      },
+      "columns": ["SalesOrderNumber", "OrderDate", "CustomerName", "Territory", "SubTotal"]
+    }
+  ]
+}

@@ -1,15 +1,13 @@
-// Wykres (ECharts) na danych zagregowanych przez procedurę. Kliknięcie słupka, punktu
+// Wykres (ECharts) na danych zagregowanych przez procedurę albo przez backend (aggregate). Kliknięcie słupka, punktu
 // albo wycinka zaznacza wiersz źródła – inne komponenty mogą od niego zależeć (drill-down).
 import { useEffect, useMemo } from 'react'
-import { useDataSource } from '../CatalogContext'
+import { useColumns } from '../CatalogContext'
 import type { Selections } from '../renderer/params'
-import type { CatalogColumn, ChartComponent, Row } from '../types'
+import type { ChartComponent, Row } from '../types'
 import BlockFrame from './BlockFrame'
 import EChart from './EChart'
 import { buildChartModel } from './chartOptions'
 import { useSourceData } from './useSourceData'
-
-const NO_COLUMNS: CatalogColumn[] = []
 
 type ChartBlockProps = {
   component: ChartComponent
@@ -20,7 +18,8 @@ type ChartBlockProps = {
 
 export default function ChartBlock({ component, selections, onSelect, titleOf }: ChartBlockProps) {
   const data = useSourceData(component.source, selections)
-  const columns = useDataSource(component.source.name)?.columns ?? NO_COLUMNS
+  // Opis kolumn (etykiety serii, jednostki osi): z katalogu albo z wyniku agregacji.
+  const columns = useColumns(component.source.name, data.status === 'ready' ? data.result : null)
   const rows = data.status === 'ready' ? data.result.rows : null
   const selected = selections[component.id] ?? null
 

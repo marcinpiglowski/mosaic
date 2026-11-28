@@ -90,6 +90,22 @@ test('H and I: views on data sheets built from chat @llm', async ({ page }) => {
   await page.screenshot({ path: 'test-results/chat-i.png' })
 })
 
+test('K: sales per country report from chat uses backend aggregation @llm', async ({ page }) => {
+  test.setTimeout(2 * AGENT_TIMEOUT)
+  await page.goto('/')
+
+  await ask(page, 'Potrzebuję raport, gdzie będę widzieć, jaka jest sprzedaż w każdym kraju.')
+  const blocks = page.getByTestId('board').locator('[data-testid^="grid-"][data-status], [data-testid^="chart-"][data-status]')
+  await expect(blocks.first()).toBeVisible()
+  for (const blockLocator of await blocks.all()) {
+    await expect(blockLocator).toHaveAttribute('data-status', 'ready', { timeout: 15_000 })
+  }
+  // Jeden wiersz/słupek na kraj – na tablicy widać nazwy krajów.
+  await expect(page.getByTestId('board')).toContainText('United States')
+  await expect(page.getByTestId('board')).toContainText('France')
+  await page.screenshot({ path: 'test-results/chat-k.png' })
+})
+
 test('D, E, F and G: charts, drill-down, saving from chat and a missing block @llm', async ({ page, request }) => {
   test.setTimeout(5 * AGENT_TIMEOUT)
   const name = `Sprzedaż roczna ${Date.now()}`

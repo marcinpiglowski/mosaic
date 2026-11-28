@@ -100,6 +100,75 @@ def test_sheet_filters_are_optional_and_validated_like_parameters() -> None:
     assert "parameter 'OrderYear'" in VALIDATOR.validate(wrong_type)[0]
 
 
+def test_columns_of_aggregated_component_are_the_result_columns() -> None:
+    def countries_grid(columns: list[str]) -> ViewDefinition:
+        source = {
+            "name": "app.GetOrdersSheet",
+            "params": {},
+            "aggregate": {"group_by": ["CountryName"], "measures": [{"function": "count"}]},
+        }
+        grid = {"id": "countries", "type": "grid", "source": source, "columns": columns}
+        return ViewPatch.model_validate({"upsert_components": [grid]}).apply_to(ViewDefinition())
+
+    assert VALIDATOR.validate(countries_grid(["CountryName", "RowCount"])) == []
+    assert "unknown column 'TotalDue'" in VALIDATOR.validate(countries_grid(["TotalDue"]))[0]
+
+
+def test_chart_over_a_sheet_must_be_aggregated() -> None:
+    chart = {
+        "id": "chart",
+        "type": "chart",
+        "chart_type": "bar",
+        "source": {"name": "app.GetOrdersSheet", "params": {}},
+        "category": "CountryName",
+        "series": [{"field": "SubTotal"}],
+    }
+    view = ViewPatch.model_validate({"upsert_components": [chart]}).apply_to(ViewDefinition())
+
+    assert VALIDATOR.validate(view) == [
+        "component 'chart': a chart over the sheet app.GetOrdersSheet must be aggregated"
+    ]
+
+
+def test_aggregated_grid_cannot_have_row_actions() -> None:
+    view = master_detail_with(
+        source={
+            "name": "app.GetOrdersSheet",
+            "params": {},
+            "aggregate": {
+                "group_by": ["CountryName"],
+                "measures": [{"function": "max", "field": "SalesOrderID"}],
+            },
+        },
+        actions=[
+            {
+                "action": "app.DeleteOrder",
+                "label": "Usuń",
+                "params": {"SalesOrderID": {"row": "MaxSalesOrderID"}},
+            }
+        ],
+    )
+
+    assert "component 'orders': an aggregated grid cannot have row actions" in VALIDATOR.validate(
+        view
+    )
+
+
+def test_invalid_aggregate_in_a_view_is_reported() -> None:
+    view = master_detail_with(
+        source={
+            "name": "app.GetOrdersSheet",
+            "params": {},
+            "aggregate": {"group_by": ["TotalDue"], "measures": [{"function": "count"}]},
+        }
+    )
+
+    assert (
+        "component 'orders': aggregate: cannot group by measure 'TotalDue'; "
+        "group by a non-measure column"
+    ) in VALIDATOR.validate(view)
+
+
 def test_binding_to_unknown_component_is_reported() -> None:
     view = master_detail_with(
         source={

@@ -125,6 +125,8 @@ class DataSource(ProcedureSpec):
         default=False,
         description="General wide source narrowed by filters; prefer a dedicated source",
     )
+    # Etykieta kolumny `RowCount` w wyniku agregacji (count), np. „Liczba zamówień”.
+    count_label: str = "Liczba wierszy"
 
     @model_validator(mode="after")
     def _check_filters(self) -> Self:

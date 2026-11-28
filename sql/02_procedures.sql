@@ -32,11 +32,13 @@ BEGIN
         CASE WHEN c.StoreID IS NOT NULL THEN N'Sklep' ELSE N'Osoba' END AS CustomerType,
         t.Name AS Territory,
         t.CountryRegionCode AS CountryCode,
+        cr.Name AS CountryName,
         COALESCE(o.OrderCount, 0) AS OrderCount
     FROM Sales.Customer AS c
     LEFT JOIN Sales.Store AS s ON s.BusinessEntityID = c.StoreID
     LEFT JOIN Person.Person AS p ON p.BusinessEntityID = c.PersonID
     LEFT JOIN Sales.SalesTerritory AS t ON t.TerritoryID = c.TerritoryID
+    LEFT JOIN Person.CountryRegion AS cr ON cr.CountryRegionCode = t.CountryRegionCode
     LEFT JOIN (
         SELECT CustomerID, COUNT(*) AS OrderCount
         FROM Sales.SalesOrderHeader
@@ -216,6 +218,7 @@ BEGIN
         CASE WHEN c.StoreID IS NOT NULL THEN N'Sklep' ELSE N'Osoba' END AS CustomerType,
         t.Name AS Territory,
         t.CountryRegionCode AS CountryCode,
+        cr.Name AS CountryName,
         CASE h.Status
             WHEN 1 THEN N'W realizacji'
             WHEN 2 THEN N'Zatwierdzone'
@@ -234,6 +237,7 @@ BEGIN
     LEFT JOIN Sales.Store AS s ON s.BusinessEntityID = c.StoreID
     LEFT JOIN Person.Person AS p ON p.BusinessEntityID = c.PersonID
     LEFT JOIN Sales.SalesTerritory AS t ON t.TerritoryID = h.TerritoryID
+    LEFT JOIN Person.CountryRegion AS cr ON cr.CountryRegionCode = t.CountryRegionCode
     ORDER BY h.OrderDate DESC, h.SalesOrderID DESC;
 END;
 GO
@@ -252,6 +256,7 @@ BEGIN
         h.CustomerID,
         COALESCE(s.Name, CONCAT_WS(N' ', pp.FirstName, pp.LastName)) AS CustomerName,
         t.Name AS Territory,
+        cr.Name AS CountryName,
         d.ProductID,
         p.Name AS ProductName,
         p.ProductNumber,
@@ -268,6 +273,7 @@ BEGIN
     LEFT JOIN Sales.Store AS s ON s.BusinessEntityID = c.StoreID
     LEFT JOIN Person.Person AS pp ON pp.BusinessEntityID = c.PersonID
     LEFT JOIN Sales.SalesTerritory AS t ON t.TerritoryID = h.TerritoryID
+    LEFT JOIN Person.CountryRegion AS cr ON cr.CountryRegionCode = t.CountryRegionCode
     JOIN Production.Product AS p ON p.ProductID = d.ProductID
     LEFT JOIN Production.ProductSubcategory AS ps
         ON ps.ProductSubcategoryID = p.ProductSubcategoryID

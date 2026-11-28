@@ -4,7 +4,7 @@ import { Text } from '@mantine/core'
 import type { CellContextMenuEvent, ColDef, SelectionChangedEvent } from 'ag-grid-community'
 import { AgGridReact } from 'ag-grid-react'
 import { useEffect, useMemo, useState } from 'react'
-import { useDataSource } from '../CatalogContext'
+import { useColumns } from '../CatalogContext'
 import type { Selections } from '../renderer/params'
 import type { CatalogColumn, GridAction, GridComponent, Row } from '../types'
 import BlockFrame from './BlockFrame'
@@ -14,7 +14,6 @@ import { useSourceData } from './useSourceData'
 
 // Stałe poza komponentem: AG Grid porównuje propsy i nowy obiekt przy każdym rysowaniu
 // mógłby skasować stan grida (sortowanie, filtry).
-const NO_COLUMNS: CatalogColumn[] = []
 const DEFAULT_COLUMN: ColDef<Row> = {
   sortable: true,
   filter: true,
@@ -40,7 +39,8 @@ export default function GridBlock({ component, selections, onSelect, titleOf }: 
   const [menuTarget, setMenuTarget] = useState<ContextMenuTarget | null>(null)
   const actions = component.actions ?? NO_ACTIONS
   const data = useSourceData(component.source, selections, refreshKey)
-  const catalogColumns = useDataSource(component.source.name)?.columns ?? NO_COLUMNS
+  // Opis kolumn: z katalogu albo – przy agregacji – z odpowiedzi backendu.
+  const catalogColumns = useColumns(component.source.name, data.status === 'ready' ? data.result : null)
   const rows = data.status === 'ready' ? data.result.rows : null
   const totalRows = data.status === 'ready' ? data.result.total_rows : 0
 

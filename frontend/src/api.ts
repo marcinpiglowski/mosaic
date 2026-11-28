@@ -1,6 +1,6 @@
 // Wszystkie wywołania backendu w jednym miejscu.
 // Adresy zaczynają się od /api – serwer Vite przekazuje je do FastAPI (patrz vite.config.ts).
-import type { Catalog, QueryResult, SavedView, SavedViewSummary, Scalar, ViewDefinition } from './types'
+import type { Aggregate, Catalog, QueryResult, SavedView, SavedViewSummary, Scalar, ViewDefinition } from './types'
 
 const API = '/api'
 
@@ -27,11 +27,17 @@ export function fetchCatalog(): Promise<Catalog> {
 }
 
 // Dane źródła z katalogu; parametry idą w adresie (?CustomerID=5). Wartości null pomijamy.
-export function fetchData(source: string, params: Record<string, Scalar>): Promise<QueryResult> {
+// Agregacja (jeśli jest) idzie jako JSON w parametrze _aggregate.
+export function fetchData(
+  source: string,
+  params: Record<string, Scalar>,
+  aggregate?: Aggregate | null,
+): Promise<QueryResult> {
   const query = new URLSearchParams()
   for (const [name, value] of Object.entries(params)) {
     if (value !== null) query.set(name, String(value))
   }
+  if (aggregate) query.set('_aggregate', JSON.stringify(aggregate))
   const suffix = query.size > 0 ? `?${query}` : ''
   return requestJson(`${API}/data/${encodeURIComponent(source)}${suffix}`)
 }

@@ -6,6 +6,7 @@ Błędy są po angielsku i konkretne, bo wracają do agenta, który ma je sam po
 from collections import Counter
 from collections.abc import Mapping
 
+from app.aggregation import Aggregator
 from app.catalog import Catalog, ColumnRole, DataSource, Parameter, ValueType
 from app.errors import CatalogError
 from app.models import (
@@ -26,6 +27,7 @@ class ViewValidator:
 
     def __init__(self, catalog: Catalog) -> None:
         self._catalog = catalog
+        self._aggregator = Aggregator()
 
     def validate(self, view: ViewDefinition) -> list[str]:
         """Lista błędów; pusta lista oznacza poprawny widok."""
@@ -42,17 +44,30 @@ class ViewValidator:
         return [f"component id {cid!r} is used {n} times" for cid, n in counts.items() if n > 1]
 
     def _known_sources(self, view: ViewDefinition, errors: list[str]) -> dict[str, DataSource]:
-        """Źródła komponentów, które istnieją w katalogu (id komponentu → źródło)."""
+        """Źródła komponentów, które istnieją w katalogu (id komponentu → źródło).
+
+        Dla komponentu z agregacją to źródło z kolumnami wyniku agregacji – dzięki temu
+        kolumny gridów, wykresów i powiązań są sprawdzane względem tego, co komponent widzi.
+        Komponent z błędną agregacją pomijamy w dalszych sprawdzeniach (błąd jest zgłoszony).
+        """
         sources: dict[str, DataSource] = {}
         available = [source.name for source in self._catalog.datasources]
         for component in view.components:
-            if self._catalog.has_datasource(component.source.name):
-                sources[component.id] = self._catalog.datasource(component.source.name)
-            else:
+            ref = component.source
+            if not self._catalog.has_datasource(ref.name):
                 errors.append(
                     f"component {component.id!r}: unknown data source "
-                    f"{component.source.name!r}; available: {available}"
+                    f"{ref.name!r}; available: {available}"
                 )
+                continue
+            source = self._catalog.datasource(ref.name)
+            if ref.aggregate is None:
+                sources[component.id] = source
+                continue
+            aggregate_errors = self._aggregator.errors(source, ref.aggregate)
+            errors += [f"component {component.id!r}: {error}" for error in aggregate_errors]
+            if not aggregate_errors:
+                sources[component.id] = self._aggregator.result_source(source, ref.aggregate)
         return sources
 
     def _component_errors(
@@ -65,10 +80,18 @@ class ViewValidator:
         errors = self._param_errors(
             prefix, source.params, component.source.params, component.id, view, sources
         )
+        aggregated = component.source.aggregate is not None
         match component:
             case GridComponent():
+                if aggregated and component.actions:
+                    # Wiersz podsumowania to grupa, nie rekord – akcja trafiłaby w przypadkowy.
+                    errors.append(f"{prefix}: an aggregated grid cannot have row actions")
                 errors += self._grid_errors(prefix, component, source, view, sources)
             case ChartComponent():
+                if source.sheet and not aggregated:
+                    errors.append(
+                        f"{prefix}: a chart over the sheet {source.name} must be aggregated"
+                    )
                 errors += self._chart_errors(prefix, component, source)
             case SelectComponent():
                 errors += self._select_errors(prefix, component, source)

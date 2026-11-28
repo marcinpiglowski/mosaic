@@ -42,11 +42,14 @@ datasources:
       Dobra jako lista nadrzędna (master) dla zamówień klienta. Filtry zawężają listę,
       np. do klientów z jednego kraju albo terytorium.
     entity: Customer
+    count_label: Liczba klientów
     params:
       - {name: Territory, type: string, required: false, filter: true,
          description: "Tylko klienci z tego terytorium, np. Northwest, Canada, France"}
       - {name: CountryCode, type: string, required: false, filter: true,
          description: "Tylko klienci z tego kraju (kod ISO, np. US, CA, FR, DE, GB, AU)"}
+      - {name: CountryName, type: string, required: false, filter: true,
+         description: "Tylko klienci z tego kraju (pełna nazwa, np. France)"}
       - {name: CustomerType, type: string, required: false, filter: true,
          description: "Tylko klienci tego typu: Sklep albo Osoba"}
     columns:
@@ -58,8 +61,10 @@ datasources:
          description: "Słownik: Sklep, Osoba"}
       - {name: Territory, type: string, label: Terytorium, role: dimension,
          description: "Region sprzedaży, np. Northwest, Canada, France"}
-      - {name: CountryCode, type: string, label: Kraj, role: dimension,
+      - {name: CountryCode, type: string, label: Kod kraju, role: attribute,
          description: "Kod kraju ISO, np. US, CA, FR"}
+      - {name: CountryName, type: string, label: Kraj, role: dimension,
+         description: "Pełna nazwa kraju po angielsku: United States, Canada, France, Germany, United Kingdom, Australia"}
       - {name: OrderCount, type: int, label: Liczba zamówień, role: measure, unit: szt., summable: true,
          description: "Ile zamówień złożył klient (0 = brak zamówień)"}
 
@@ -80,7 +85,8 @@ datasources:
          description: "Słownik: W realizacji, Zatwierdzone, Oczekuje na towar, Odrzucone, Wysłane, Anulowane"}
       - {name: Channel, type: string, label: Kanał, role: dimension,
          description: "Słownik: Internet, Handlowiec"}
-      - {name: SubTotal, type: decimal, label: Wartość netto, role: measure, unit: USD, summable: true}
+      - {name: SubTotal, type: decimal, label: Wartość netto, role: measure, unit: USD, summable: true,
+         description: "Sprzedaż netto zamówienia (bez podatku i transportu) – to jest sprzedaż"}
       - {name: TaxAmt, type: decimal, label: Podatek, role: measure, unit: USD, summable: true}
       - {name: Freight, type: decimal, label: Transport, role: measure, unit: USD, summable: true}
       - {name: TotalDue, type: decimal, label: Do zapłaty, role: measure, unit: USD, summable: true}
@@ -102,13 +108,15 @@ datasources:
       - {name: UnitPrice, type: decimal, label: Cena jedn., role: measure, unit: USD, summable: false}
       - {name: DiscountPct, type: decimal, label: Rabat %, role: measure, unit: "%", summable: false,
          description: "Rabat w procentach ceny jednostkowej (10 = 10%)"}
-      - {name: LineTotal, type: decimal, label: Wartość, role: measure, unit: USD, summable: true}
+      - {name: LineTotal, type: decimal, label: Wartość, role: measure, unit: USD, summable: true,
+         description: "Sprzedaż netto pozycji – to jest sprzedaż"}
 
   - name: app.GetProducts
     description: >-
       Produkty z kategorią, podkategorią, kolorem i ceną. Bez parametru – wszystkie
       produkty; z CategoryID – tylko produkty jednej kategorii (drill-down z wykresu kategorii).
     entity: Product
+    count_label: Liczba produktów
     params:
       - {name: CategoryID, type: int, required: false, refers_to: ProductCategory.CategoryID,
          description: "Kategoria produktów; brak = wszystkie produkty"}
@@ -177,9 +185,11 @@ datasources:
       Płachta wszystkich zamówień (ok. 31 tys.) z klientem, rokiem, terytorium, statusem i
       kwotami. Ogólne źródło – używaj tylko, gdy żadne dedykowane nie pasuje, np. zamówienia
       z wybranego roku, z terytorium albo klienta w danym roku. Zawężaj filtrami (można
-      łączyć kilka); bez filtrów pokazuje tylko początek listy. Nie agreguje.
+      łączyć kilka); bez filtrów lista pokazuje tylko początek (agregacja zawsze liczy z całości). Sprzedaż = SubTotal.
+      Raport zbiorczy (np. sprzedaż per kraj) = agregacja tej płachty (`aggregate`).
     entity: Order
     sheet: true
+    count_label: Liczba zamówień
     params:
       - {name: OrderYear, type: int, required: false, filter: true, refers_to: Year.Year,
          description: "Tylko zamówienia z tego roku"}
@@ -189,6 +199,8 @@ datasources:
          description: "Tylko zamówienia z tego terytorium, np. Northwest, Canada, France"}
       - {name: CountryCode, type: string, required: false, filter: true,
          description: "Tylko zamówienia z tego kraju (kod ISO, np. US, CA, FR)"}
+      - {name: CountryName, type: string, required: false, filter: true,
+         description: "Tylko zamówienia z tego kraju (pełna nazwa, np. France)"}
       - {name: Status, type: string, required: false, filter: true,
          description: "Tylko zamówienia w tym statusie, np. Wysłane, Anulowane"}
       - {name: Channel, type: string, required: false, filter: true,
@@ -204,12 +216,15 @@ datasources:
       - {name: CustomerType, type: string, label: Typ klienta, role: dimension,
          description: "Słownik: Sklep, Osoba"}
       - {name: Territory, type: string, label: Terytorium, role: dimension}
-      - {name: CountryCode, type: string, label: Kraj, role: dimension}
+      - {name: CountryCode, type: string, label: Kod kraju, role: attribute}
+      - {name: CountryName, type: string, label: Kraj, role: dimension,
+         description: "Pełna nazwa kraju po angielsku: United States, Canada, France, Germany, United Kingdom, Australia"}
       - {name: Status, type: string, label: Status, role: dimension,
          description: "Słownik: W realizacji, Zatwierdzone, Oczekuje na towar, Odrzucone, Wysłane, Anulowane"}
       - {name: Channel, type: string, label: Kanał, role: dimension,
          description: "Słownik: Internet, Handlowiec"}
-      - {name: SubTotal, type: decimal, label: Wartość netto, role: measure, unit: USD, summable: true}
+      - {name: SubTotal, type: decimal, label: Wartość netto, role: measure, unit: USD, summable: true,
+         description: "Sprzedaż netto zamówienia (bez podatku i transportu) – to jest sprzedaż"}
       - {name: TaxAmt, type: decimal, label: Podatek, role: measure, unit: USD, summable: true}
       - {name: Freight, type: decimal, label: Transport, role: measure, unit: USD, summable: true}
       - {name: TotalDue, type: decimal, label: Do zapłaty, role: measure, unit: USD, summable: true}
@@ -220,10 +235,12 @@ datasources:
       data, klient. Ogólne źródło – używaj tylko, gdy żadne dedykowane nie pasuje, np. na
       jakich zamówieniach występuje produkt, co kupował klient, sprzedaż kategorii w roku
       jako lista pozycji. Pozycje jednego zamówienia daje dedykowane app.GetOrderLines.
-      Zawężaj filtrami (można łączyć kilka); bez filtrów pokazuje tylko początek listy.
-      Nie agreguje.
+      Zawężaj filtrami (można łączyć kilka); bez filtrów lista pokazuje tylko początek (agregacja zawsze liczy z całości).
+      Sprzedaż = LineTotal. Raport zbiorczy po produkcie lub kategorii = agregacja tej
+      płachty (`aggregate`).
     entity: OrderLine
     sheet: true
+    count_label: Liczba pozycji
     params:
       - {name: ProductID, type: int, required: false, filter: true, refers_to: Product.ProductID,
          description: "Tylko pozycje z tym produktem"}
@@ -235,6 +252,8 @@ datasources:
          description: "Tylko pozycje zamówień tego klienta"}
       - {name: Territory, type: string, required: false, filter: true,
          description: "Tylko pozycje zamówień z tego terytorium"}
+      - {name: CountryName, type: string, required: false, filter: true,
+         description: "Tylko pozycje zamówień z tego kraju (pełna nazwa, np. France)"}
     columns:
       - {name: SalesOrderDetailID, type: int, label: ID pozycji, role: key}
       - {name: SalesOrderID, type: int, label: ID zamówienia, role: attribute, refers_to: Order.SalesOrderID}
@@ -244,6 +263,8 @@ datasources:
       - {name: CustomerID, type: int, label: ID klienta, role: attribute, refers_to: Customer.CustomerID}
       - {name: CustomerName, type: string, label: Klient, role: dimension}
       - {name: Territory, type: string, label: Terytorium, role: dimension}
+      - {name: CountryName, type: string, label: Kraj, role: dimension,
+         description: "Pełna nazwa kraju po angielsku: United States, Canada, France, Germany, United Kingdom, Australia"}
       - {name: ProductID, type: int, label: ID produktu, role: attribute, refers_to: Product.ProductID}
       - {name: ProductName, type: string, label: Produkt, role: dimension}
       - {name: ProductNumber, type: string, label: Numer produktu, role: attribute}
@@ -254,4 +275,5 @@ datasources:
       - {name: UnitPrice, type: decimal, label: Cena jedn., role: measure, unit: USD, summable: false}
       - {name: DiscountPct, type: decimal, label: Rabat %, role: measure, unit: "%", summable: false,
          description: "Rabat w procentach ceny jednostkowej (10 = 10%)"}
-      - {name: LineTotal, type: decimal, label: Wartość, role: measure, unit: USD, summable: true}
+      - {name: LineTotal, type: decimal, label: Wartość, role: measure, unit: USD, summable: true,
+         description: "Sprzedaż netto pozycji – to jest sprzedaż"}

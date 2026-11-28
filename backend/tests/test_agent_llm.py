@@ -138,9 +138,57 @@ def test_constant_filter_and_dedicated_source_preferred_over_sheet() -> None:
     grids = grids_by_source(conversation.current())
     assert set(grids) == {"app.GetCustomers", "app.GetOrdersByCustomer"}
     customer_filter = grids["app.GetCustomers"].source.params
-    assert customer_filter in ({"CountryCode": "FR"}, {"Territory": "France"})
+    assert customer_filter in (
+        {"CountryCode": "FR"},
+        {"CountryName": "France"},
+        {"Territory": "France"},
+    )
     orders = binding(grids["app.GetOrdersByCustomer"], "CustomerID")
     assert (orders.from_, orders.field) == (grids["app.GetCustomers"].id, "CustomerID")
+
+
+def aggregated(view: ViewDefinition) -> list[GridComponent | ChartComponent | SelectComponent]:
+    return [c for c in view.components if c.source.aggregate is not None]
+
+
+def test_sales_per_country_report_and_missing_average() -> None:
+    conversation = Conversation()
+
+    # K. Raport zbiorczy: płachta zamówień zgrupowana po kraju z sumą sprzedaży
+    conversation.say("Potrzebuję raport, gdzie będę widzieć, jaka jest sprzedaż w każdym kraju.")
+    view = conversation.current()
+    reports = aggregated(view)
+    assert reports, view
+    for component in reports:
+        aggregate = component.source.aggregate
+        assert aggregate is not None
+        assert component.source.name in {"app.GetOrdersSheet", "app.GetOrderLinesSheet"}
+        # Użytkownik nie prosił o rok – agregacja liczy z całej płachty, bez filtrów.
+        assert component.source.params == {}
+        assert set(aggregate.group_by) & {"CountryName", "CountryCode"}
+        sums = {m.field for m in aggregate.measures if m.function == "sum"}
+        assert sums & {"SubTotal", "LineTotal"}
+
+    # M. Średniej nie ma: agent mówi o tym zamiast ją przybliżać
+    events = conversation.say("Dodaj średnią wartość zamówienia w każdym kraju.")
+    reply = "".join(event.text or "" for event in events if event.type == "text").lower()
+    assert "średni" in reply
+
+
+def test_first_and_last_order_per_customer_use_min_and_max() -> None:
+    conversation = Conversation()
+
+    # L. Min/max dat i liczba zamówień per klient
+    conversation.say(
+        "Pokaż dla każdego klienta liczbę zamówień oraz datę pierwszego i ostatniego zamówienia."
+    )
+    reports = aggregated(conversation.current())
+    assert len(reports) == 1
+    aggregate = reports[0].source.aggregate
+    assert aggregate is not None
+    assert set(aggregate.group_by) & {"CustomerID", "CustomerName"}
+    functions = {(m.function, m.field) for m in aggregate.measures}
+    assert {("count", None), ("min", "OrderDate"), ("max", "OrderDate")} <= functions
 
 
 def test_charts_drill_down_save_and_missing_block() -> None:

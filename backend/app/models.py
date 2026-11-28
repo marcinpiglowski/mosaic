@@ -43,6 +43,43 @@ type ParamValue = SelectionBinding | Scalar
 type ActionParamValue = RowBinding | SelectionBinding | Scalar
 
 
+COUNT_COLUMN = "RowCount"
+
+
+class AggregateMeasure(ViewModel):
+    """Jedna wartość liczona w każdej grupie agregacji."""
+
+    function: Literal["sum", "count", "min", "max"] = Field(
+        description="sum: only measures with summable=true; count: number of rows (no field); "
+        "min/max: numbers or dates"
+    )
+    field: str | None = Field(
+        default=None, description="Source column to aggregate; omit for count"
+    )
+
+    @property
+    def output_name(self) -> str:
+        """Nazwa kolumny wyniku: sum → nazwa pola, count → RowCount, min/max → MinPole/MaxPole."""
+        if self.function == "count":
+            return COUNT_COLUMN
+        if self.function == "sum":
+            return self.field or ""
+        return f"{self.function.capitalize()}{self.field or ''}"
+
+
+class Aggregate(ViewModel):
+    """Grupowanie wierszy źródła i wartości liczone w każdej grupie (po filtrach)."""
+
+    group_by: list[str] = Field(
+        min_length=1, description="Columns to group by (not measures), e.g. ['CountryName']"
+    )
+    measures: list[AggregateMeasure] = Field(
+        min_length=1,
+        description="Result columns are named: sum -> the field name (SubTotal), "
+        "count -> RowCount, min/max -> Min<Field>/Max<Field> (MinOrderDate)",
+    )
+
+
 class SourceRef(ViewModel):
     """Źródło danych komponentu: procedura z katalogu i wartości jej parametrów."""
 
@@ -50,6 +87,11 @@ class SourceRef(ViewModel):
     params: dict[str, ParamValue] = Field(
         default_factory=dict,
         description="Parameter name -> constant or {'from': component id, 'field': column}",
+    )
+    aggregate: Aggregate | None = Field(
+        default=None,
+        description="Optional: group the rows and compute sum/count/min/max per group; the "
+        "component then sees only the group columns and the computed columns",
     )
 
 

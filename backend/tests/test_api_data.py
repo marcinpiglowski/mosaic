@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -75,6 +77,49 @@ def test_unfiltered_sheet_is_cut_to_the_row_limit(client: TestClient) -> None:
 
     assert len(body["rows"]) == Settings().max_rows
     assert body["total_rows"] > Settings().max_rows
+
+
+def test_sheet_aggregated_by_country_after_a_filter(client: TestClient) -> None:
+    aggregate = {
+        "group_by": ["CountryName"],
+        "measures": [{"function": "sum", "field": "SubTotal"}, {"function": "count"}],
+    }
+    params = {"OrderYear": "2022", "_aggregate": json.dumps(aggregate)}
+
+    body = client.get("/data/app.GetOrdersSheet", params=params).json()
+    orders = client.get("/data/app.GetOrdersSheet", params={"OrderYear": "2022"}).json()
+
+    assert body["columns"] == ["CountryName", "SubTotal", "RowCount"]
+    assert [column["label"] for column in body["column_info"]] == [
+        "Kraj",
+        "Wartość netto",
+        "Liczba zamówień",
+    ]
+    assert sum(row["RowCount"] for row in body["rows"]) == orders["total_rows"]
+    totals = [row["SubTotal"] for row in body["rows"]]
+    assert totals == sorted(totals, reverse=True)
+    assert body["total_rows"] == len(body["rows"]) == len({r["CountryName"] for r in body["rows"]})
+
+
+def test_invalid_aggregate_is_rejected(client: TestClient) -> None:
+    aggregate = {
+        "group_by": ["CountryName"],
+        "measures": [{"function": "avg", "field": "SubTotal"}],
+    }
+
+    response = client.get("/data/app.GetOrdersSheet", params={"_aggregate": json.dumps(aggregate)})
+
+    assert response.status_code == 400
+    assert "invalid aggregate" in response.json()["error"]
+
+
+def test_aggregate_breaking_catalog_rules_is_rejected(client: TestClient) -> None:
+    aggregate = {"group_by": ["CountryName"], "measures": [{"function": "sum", "field": "Status"}]}
+
+    response = client.get("/data/app.GetOrdersSheet", params={"_aggregate": json.dumps(aggregate)})
+
+    assert response.status_code == 400
+    assert "not a summable measure" in response.json()["error"]
 
 
 def test_filter_value_with_wrong_type_is_rejected(client: TestClient) -> None:

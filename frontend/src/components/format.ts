@@ -11,7 +11,8 @@ export function formatValue(value: unknown, column?: CatalogColumn): string {
   // Procedury zwracają procenty jako liczby procentowe (12.5 = 12,5%).
   if (column.unit === '%') return `${numberFormat.format(value)}%`
   if (column.unit) return `${numberFormat.format(value)} ${column.unit}`
-  return column.role === 'key' ? String(value) : numberFormat.format(value)
+  // Identyfikatory (klucz albo kolumna wskazująca encję, np. ID zamówienia) bez spacji tysięcy.
+  return column.role === 'key' || column.refers_to ? String(value) : numberFormat.format(value)
 }
 
 // Polska odmiana: 1 wiersz, 2–4 wiersze, 5 wierszy, 22 wiersze, 112 wierszy.

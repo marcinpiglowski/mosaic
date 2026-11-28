@@ -23,17 +23,20 @@ export function useSourceData(source: SourceRef, selections: Selections, refresh
   const resolved = resolveParams(source.params, selections)
   // Klucz zapytania jako tekst: efekt uruchamia się tylko przy faktycznej zmianie parametrów,
   // a nie przy każdym rysowaniu (obiekty w JS są za każdym razem nowe).
-  const dataKey = resolved.ready && !resolved.emptyBinding ? JSON.stringify([source.name, resolved.params]) : null
+  const dataKey =
+    resolved.ready && !resolved.emptyBinding
+      ? JSON.stringify([source.name, resolved.params, source.aggregate ?? null])
+      : null
   const requestKey = dataKey === null ? null : JSON.stringify([dataKey, refreshKey])
   const [response, setResponse] = useState<Response | null>(null)
 
   useEffect(() => {
     if (requestKey === null) return
     const [currentDataKey] = JSON.parse(requestKey) as [string, number]
-    const [name, params] = JSON.parse(currentDataKey)
+    const [name, params, aggregate] = JSON.parse(currentDataKey)
     // `ignore` chroni przed wyścigiem: odpowiedź na stare zapytanie nie nadpisze nowszej.
     let ignore = false
-    fetchData(name, params)
+    fetchData(name, params, aggregate)
       .then((result) => !ignore && setResponse({ requestKey, dataKey: currentDataKey, state: { status: 'ready', result } }))
       .catch(
         (error: Error) =>

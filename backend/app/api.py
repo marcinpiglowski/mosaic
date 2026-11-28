@@ -8,7 +8,7 @@ from typing import Annotated
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, StringConstraints, ValidationError
 
 from app.bootstrap import Services
 from app.catalog import Catalog
@@ -21,9 +21,12 @@ from app.errors import (
     UnknownCatalogItemError,
     ViewNotFoundError,
 )
-from app.models import ViewDefinition
+from app.models import Aggregate, ViewDefinition
 from app.settings import Settings
 from app.views import SavedView, SavedViewSummary
+
+# Parametr adresu /data z agregacją (JSON); podkreślnik odróżnia go od parametrów procedur.
+AGGREGATE_PARAM = "_aggregate"
 
 
 class ActionRequest(BaseModel):
@@ -66,8 +69,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/data/{source}")
     def read_data(source: str, request: Request) -> QueryResult:
-        # Parametry procedury przychodzą jako parametry adresu (?CustomerID=5).
-        return services.runner.read(source, dict(request.query_params))
+        # Parametry procedury przychodzą jako parametry adresu (?CustomerID=5), a agregacja
+        # jako JSON w zarezerwowanym parametrze _aggregate.
+        params: dict[str, object] = dict(request.query_params)
+        raw_aggregate = str(params.pop(AGGREGATE_PARAM, ""))
+        try:
+            aggregate = Aggregate.model_validate_json(raw_aggregate) if raw_aggregate else None
+        except ValidationError as exc:
+            raise CatalogError(f"invalid aggregate: {exc.errors(include_url=False)}") from exc
+        return services.runner.read(source, params, aggregate)
 
     @app.post("/actions/{action}")
     def execute_action(action: str, body: ActionRequest) -> QueryResult:

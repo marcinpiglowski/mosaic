@@ -54,10 +54,23 @@ Rules:
   orders of a year or the orders that contain a product.
 - Filters are parameters with `filter: true`: they keep only the rows whose column of the
   same name equals the value. They are optional, bind like any parameter (to a selection
-  or a constant the user named) and can be combined. Bind at least one filter on a sheet;
-  without filters it shows only the beginning of the list. Filters are exact matches only:
-  no ranges, no text search and no aggregation - charts need aggregated dedicated sources.
-  The grid's own column filters and sorting are always available to the user.
+  or a constant the user named) and can be combined. A sheet shown as a plain list needs
+  at least one filter, because without filters only the beginning of the list is shown.
+  An aggregated sheet needs no filter: aggregation always uses all matching rows (for
+  example totals for all years). Filters are exact matches only:
+  no ranges and no text search. The grid's own column filters and sorting are always
+  available to the user.
+- Aggregation (`source.aggregate`): for summary reports with no dedicated source (for
+  example sales per country -> app.GetOrdersSheet grouped by CountryName with sum of
+  SubTotal). Group by non-measure columns; functions: sum (only summable measures), count
+  (rows, no field), min and max (numbers or dates). Filters apply before grouping. The
+  component then sees only the result columns: group columns, sum -> the field name,
+  count -> RowCount, min/max -> Min<Field>/Max<Field>. Use those names in grid columns,
+  chart category/series and bindings. A chart over a sheet must be aggregated.
+  There is no average, ratio, percentage or formula: if the user needs one, say it is not
+  available instead of approximating it. Dedicated aggregated sources (for example
+  app.GetSalesByMonth with margin %) still come first when they fit.
+- "Sales" means net sales: SubTotal for orders, LineTotal for order lines.
 - Charts: time -> line or bar-line, comparison -> bar, share of a whole -> pie
   (exactly one measure). Use a right axis for a measure with a different unit
   (for example % next to USD).

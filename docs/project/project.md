@@ -178,7 +178,12 @@ db-backup/            # AdventureWorks2025.bak (poza gitem)
 Płachty danych i filtry w pamięci (gałąź `feature/data-sheets`, plan: `docs/plans/2026-11-28-plachty-danych.md`):
 - **H. Zamówienia roku:** „Potrzebuję widoku master-detail: na górze combobox z latami, pod nim zamówienia z wybranego roku, a na dole pozycje klikniętego zamówienia.” → select z latami, zamówienia z płachty `GetOrdersSheet` z filtrem `OrderYear`, pozycje z `GetOrderLines`.
 - **I. Produkt → zamówienia:** „Pokaż listę produktów, a pod nią zamówienia, na których występuje zaznaczony produkt.” → produkty, pod nimi płachta `GetOrderLinesSheet` z filtrem `ProductID`.
-- **J. Filtr stały, dedykowane przed płachtą:** „Pokaż klientów z Francji, a pod spodem zamówienia zaznaczonego klienta.” → klienci z filtrem `CountryCode = FR`, zamówienia z dedykowanej `GetOrdersByCustomer`.
+- **J. Filtr stały, dedykowane przed płachtą:** „Pokaż klientów z Francji, a pod spodem zamówienia zaznaczonego klienta.” → klienci z filtrem kraju (`CountryName` albo `CountryCode`), zamówienia z dedykowanej `GetOrdersByCustomer`.
+
+Agregacja w backendzie (gałąź `feature/aggregation`, plan: `docs/plans/2026-11-28-agregacja.md`):
+- **K. Sprzedaż per kraj (agregacja):** „Potrzebuję raport, gdzie będę widzieć, jaka jest sprzedaż w każdym kraju.” → płachta zamówień zgrupowana po `CountryName` z sumą `SubTotal` (grid i/lub wykres), ze wszystkich lat.
+- **L. Min/max:** „Pokaż dla każdego klienta liczbę zamówień oraz datę pierwszego i ostatniego zamówienia.” → grupowanie po kliencie, `count`, `min`/`max` z `OrderDate`.
+- **M. Brak funkcji:** „Dodaj średnią wartość zamówienia w każdym kraju.” → agent mówi, że średniej nie ma.
 
 ## 7. Procedury (pełna AdventureWorks, schemat `app`)
 
@@ -195,9 +200,11 @@ Płachty danych i filtry w pamięci (gałąź `feature/data-sheets`, plan: `docs
 | `app.GetOrdersSheet` | Płachta: wszystkie zamówienia z klientem, rokiem, terytorium | ok. 31 tys. wierszy; filtry w pamięci backendu |
 | `app.GetOrderLinesSheet` | Płachta: wszystkie pozycje z produktem, kategorią, zamówieniem, klientem | ok. 121 tys. wierszy; filtry w pamięci backendu |
 
-Agregacje dla wykresów robią procedury (decyzja na POC).
+Agregacje ze wskaźnikami (np. marża %) robią dedykowane procedury. Proste raporty zbiorcze (`sum`, `count`, `min`, `max` w grupach) liczy backend z płacht – patrz „Agregacja” niżej.
 
 **Płachty i filtry.** Zamiast dokładać procedurę dla każdego powiązania używanego w jednym widoku, płachta zwraca całą encję, a filtry z katalogu (`filter: true`) zawężają wiersze w pamięci backendu (równość, można łączyć). Filtry ma też `GetCustomers` (terytorium, kraj, typ) i `GetProducts` (podkategoria, kolor). Dedykowana procedura ma pierwszeństwo przed płachtą. Odpowiedź `/data` ma limit 20 000 wierszy (`MOSAIC_MAX_ROWS`); grid pokazuje wtedy „pokazano X z Y wierszy”. Szczegóły: `docs/brainstorms/2026-11-28-plachty-danych.md`.
+
+**Agregacja.** Komponent może zgrupować wiersze źródła (`source.aggregate`) i policzyć w każdej grupie `sum` (tylko miary `summable`), `count`, `min` i `max` (liczby, daty). Backend liczy ją po filtrach, z całej płachty (limit wierszy dotyczy wyniku). Kolumny wyniku: grupowania, `sum` → nazwa pola, `count` → `RowCount` (etykieta z `count_label` źródła), `min`/`max` → `Min<Pole>`/`Max<Pole>`. Bez średnich, wskaźników i wyrażeń. Szczegóły: `docs/plans/2026-11-28-agregacja.md`.
 
 ## 8. Testy (minimum)
 
